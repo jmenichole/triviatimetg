@@ -1,0 +1,142 @@
+// Copyright (c) 2026 Jamie Vargas. All rights reserved.
+// Isolated, pure parsers for @cctip_bot tip confirmations and players' own /tip commands.
+//
+// IMPORTANT: the confirmation patterns below are best guesses. The real @cctip_bot message
+// format MUST be confirmed against live output before going live (see README). Add or adjust
+// patterns in CONFIRMATION_PATTERNS and add the real string to tests/tipParser.test.ts.
+
+import { parseAmount } from './money';
+
+export interface ParsedTip {
+  sender: string; // lowercase username, no @
+  recipient: string; // lowercase username, no @
+  amountMicro: number;
+  token: string; // uppercase
+  tagged: boolean; // message contained the Big Game tag
+}
+
+export interface ParseOptions {
+  vaultUsername: string;
+  token?: string; // default USDC
+  tag?: string; // default #biggame
+}
+
+const USER = '@([A-Za-z0-9_]{3,32})';
+const AMT = '([0-9][0-9,]*(?:\\.[0-9]+)?)';
+const TOK = '\\$?([A-Za-z]{2,10})';
+
+type Pattern = { re: RegExp; sender: number; recipient: number; amount: number; token: number };
+
+// Each pattern captures sender, recipient, amount, token. Order matters: first match wins.
+const CONFIRMATION_PATTERNS: Pattern[] = [
+  // "@alice tipped @vault 0.25 USDC" / "@alice has sent @vault 0.25 USDC"
+  {
+    re: new RegExp(`${USER}\\s+(?:has\\s+|just\\s+)?(?:tipped|sent|gave)\\s+${USER}\\s+${AMT}\\s*${TOK}`, 'i'),
+    sender: 1, recipient: 2, amount: 3, token: 4,
+  },
+  // "@alice tipped 0.25 USDC to @vault" / "@alice sent 0.25 USDC to @vault"
+  {
+    re: new RegExp(`${USER}\\s+(?:has\\s+|just\\s+)?(?:tipped|sent|gave)\\s+${AMT}\\s*${TOK}\\s+to\\s+${USER}`, 'i'),
+    sender: 1, amount: 2, token: 3, recipient: 4,
+  },
+  // "@vault received 0.25 USDC from @alice"
+  {
+    re: new RegExp(`${USER}\\s+(?:has\\s+)?(?:received|got)\\s+${AMT}\\s*${TOK}\\s+from\\s+${USER}`, 'i'),
+    recipient: 1, amount: 2, token: 3, sender: 4,
+  },
+  // "@alice → @vault: 0.25 USDC" / "@alice -> @vault 0.25 USDC"
+  {
+    re: new RegExp(`${USER}\\s*(?:→|->|=>|➡️?)\\s*${USER}\\s*[:\\-]?\\s*${AMT}\\s*${TOK}`, 'i'),
+    sender: 1, recipient: 2, amount: 3, token: 4,
+  },
+];
+
+function stripFormatting(text: string): string {
+  // Underscores are legal inside usernames, so only strip ones used as italic markers at word edges.
+  // (Telegram usernames cannot start or end with an underscore.)
+  return text
+    .replace(/[*`~|]/g, '')
+    .replace(/(^|\s)_+/g, '$1')
+    .replace(/_+(?=\s|$)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function hasTag(text: string, tag: string): boolean {
+  const t = tag.startsWith('#') ? tag.slice(1) : tag;
+  return new RegExp(`(^|[^A-Za-z0-9_])#${t}(?![A-Za-z0-9_])`, 'i').test(text);
+}
+
+/**
+ * Parse a tip confirmation posted by @cctip_bot. Returns null unless it is a single tip, in the
+ * configured token, addressed to the configured vault username.
+ */
+export function parseTipConfirmation(text: string, opts: ParseOptions): ParsedTip | null {
+  if (!text) return null;
+  const vault = opts.vaultUsername.replace(/^@/, '').toLowerCase();
+  const token = (opts.token ?? 'USDC').toUpperCase();
+  const tag = opts.tag ?? '#biggame';
+  const clean = stripFormatting(text);
+
+  // Multi-recipient / rain / airdrop style messages are never credited automatically.
+  if (/\b(each|rain|airdrop|split among|grab)\b/i.test(clean)) return null;
+
+  for (const p of CONFIRMATION_PATTERNS) {
+    const m = p.re.exec(clean);
+    if (!m) continue;
+    const sender = m[p.sender].toLowerCase();
+    const recipient = m[p.recipient].toLowerCase();
+    const tok = m[p.token].toUpperCase();
+    const amountMicro = parseAmount(m[p.amount]);
+    if (amountMicro === null || amountMicro <= 0) return null;
+    if (tok !== token) return null;
+    if (recipient !== vault) return null;
+    if (sender === vault) return null; // vault paying out is not an entry
+    return { sender, recipient, amountMicro, token: tok, tagged: hasTag(clean, tag) };
+  }
+  return null;
+}
+
+export interface ParsedTipCommand {
+  recipient: string;
+  amountMicro: number;
+  token: string;
+  tagged: boolean;
+}
+
+/**
+ * Parse a player's own command, e.g. "/tip 50 USDC @vault #biggame" or "/tip@cctip_bot @vault 50 USDC".
+ * Used only to remember the #biggame intent so the matching confirmation is routed to the sponsor pool.
+ */
+export function parseTipCommand(text: string, opts: ParseOptions): ParsedTipCommand | null {
+  if (!text) return null;
+  const vault = opts.vaultUsername.replace(/^@/, '').toLowerCase();
+  const token = (opts.token ?? 'USDC').toUpperCase();
+  const tag = opts.tag ?? '#biggame';
+  const clean = stripFormatting(text);
+  const head = /^\/tip(?:@[A-Za-z0-9_]+)?\s+(.*)$/i.exec(clean);
+  if (!head) return null;
+  const rest = head[1];
+  const a = new RegExp(`^${AMT}\\s*${TOK}\\s+${USER}`, 'i').exec(rest);
+  const b = new RegExp(`^${USER}\\s+${AMT}\\s*${TOK}`, 'i').exec(rest);
+  let amountStr: string, tok: string, recipient: string;
+  if (a) [amountStr, tok, recipient] = [a[1], a[2], a[3]];
+  else if (b) [recipient, amountStr, tok] = [b[1], b[2], b[3]];
+  else return null;
+  const amountMicro = parseAmount(amountStr);
+  if (amountMicro === null || amountMicro <= 0) return null;
+  if (tok.toUpperCase() !== token || recipient.toLowerCase() !== vault) return null;
+  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged: hasTag(clean, tag) };
+}
+
+/** Stable key used to make sure the same confirmation is never credited twice. */
+export function tipDedupeKey(originDateUnix: number, text: string): string {
+  // FNV-1a 32-bit over the normalized text; combined with Telegram's original send time.
+  let h = 0x811c9dc5;
+  const s = stripFormatting(text);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${originDateUnix}:${h.toString(16)}`;
+}

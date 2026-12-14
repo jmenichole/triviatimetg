@@ -1,0 +1,108 @@
+// Copyright (c) 2026 Jamie Vargas. All rights reserved.
+// All user-facing copy. HTML parse mode; everything dynamic goes through esc().
+
+import { formatCountdown } from './bigGame';
+import { Config, Settings } from './config';
+import { bpsToPercent, formatAmount } from './money';
+import { Award, PotBreakdown } from './pot';
+import { Standing } from './scoring';
+
+export const FREE_TO_PLAY = 'Free to play. No purchase necessary.';
+
+export function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+export function at(username: string): string {
+  return `@${esc(username)}`;
+}
+
+export function money(micro: number, token: string): string {
+  return `${formatAmount(micro)} ${esc(token)}`;
+}
+
+/** Ready-to-copy tip line the admin sends from the vault account. */
+export function tipLine(username: string, micro: number, token: string): string {
+  return `/tip ${formatAmount(micro)} ${token} @${username}`;
+}
+
+export function splitsText(bps: number[]): string {
+  const names = ['1st', '2nd', '3rd'];
+  return bps.map((b, i) => `${names[i]} ${bpsToPercent(b)}%`).join(', ');
+}
+
+export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token' | 'bigGameTag'>): string {
+  const vault = c.vaultUsername || 'VAULT';
+  return [
+    '<b>🎯 Trivia Time: Rules</b>',
+    '',
+    '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.',
+    '',
+    '<b>Paid rounds</b>',
+    `• Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Tip the vault in this group through @cctip_bot:`,
+    `  <code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(c.token)} @${esc(vault)}</code>`,
+    '• Then forward the @cctip_bot confirmation to me (here or in a DM) so I can credit you. One entry is used per round; extra entries carry over.',
+    `• Pot = all entries${s.cutBps > 0 ? ` minus a ${bpsToPercent(s.cutBps)}% house cut` : ' (no house cut)'}. A round starts once the pot reaches ${money(s.minPotMicro, c.token)}.`,
+    '',
+    '<b>Big Game (sponsored freeroll)</b>',
+    `• <b>${FREE_TO_PLAY}</b> Anyone in the group can join with the Join button.`,
+    `• Anyone can sponsor the prize pool by tipping the vault with <code>${esc(c.bigGameTag)}</code> in the tip. When the pool reaches ${money(s.bigMinMicro, c.token)}, a game is announced with a ${Math.round(s.bigCountdownMs / 60000)}-minute countdown.`,
+    '• Sponsor tips are donations to the prize pool only. They never buy entries, extra answers, or any advantage. Sponsors play free like everyone else.',
+    `• Prizes: ${splitsText(s.bigSplitsBps)}.`,
+    '',
+    '<b>How a game works</b>',
+    `• ${s.questionsPerRound} multiple-choice questions, ${Math.round(s.questionMs / 1000)} seconds each. Only players in the game can answer, one answer per question, first tap counts.`,
+    '• Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
+    '• If players are still tied to the millisecond, the prize is split evenly. You need at least one correct answer to win a prize.',
+    '• Prizes are paid manually by the admin from the vault via @cctip_bot. Telegram username required.',
+  ].join('\n');
+}
+
+export function potText(p: PotBreakdown, s: Settings, entrants: string[], token: string, autoStart: boolean): string {
+  const lines = [
+    `<b>💰 Pot:</b> ${money(p.potMicro, token)}${p.cutMicro > 0 ? ` (gross ${money(p.grossMicro, token)}, house cut ${money(p.cutMicro, token)})` : ''}`,
+    `<b>Entrants (${entrants.length}):</b> ${entrants.length ? entrants.map(at).join(', ') : 'none yet'}`,
+    `Minimum to start: ${money(s.minPotMicro, token)}${p.potMicro >= s.minPotMicro && p.entrants > 0 ? ' ✅ ready' : ''}`,
+    `Entry: ${money(s.entryPriceMicro, token)}. ${autoStart ? 'Auto start is on.' : 'An admin starts the round with /startround.'}`,
+  ];
+  return lines.join('\n');
+}
+
+export function bigAnnouncementText(opts: {
+  roundId: number;
+  poolMicro: number;
+  token: string;
+  msLeft: number;
+  joined: number;
+  splitsBps: number[];
+  questions: number;
+}): string {
+  return [
+    '<b>🚨 BIG GAME INCOMING 🚨</b>',
+    '',
+    `<b>Prize pool: ${money(opts.poolMicro, opts.token)}</b> (${splitsText(opts.splitsBps)})`,
+    `<b>${FREE_TO_PLAY}</b> Tap Join to play. Anyone in the group can join.`,
+    '',
+    `⏳ Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
+    `👥 Joined: ${opts.joined}`,
+    `${opts.questions} questions. Score by correct answers, ties by speed. Skill contest, 18+ only, void where prohibited.`,
+    `<i>Big Game #${opts.roundId}. The pool was donated by sponsors; sponsors get no advantage.</i>`,
+  ].join('\n');
+}
+
+export function leaderboardText(title: string, standings: Standing[], totalQ: number, limit = 10): string {
+  if (!standings.length) return `<b>${esc(title)}</b>\nNo players.`;
+  const medals = ['🥇', '🥈', '🥉'];
+  const rows = standings.slice(0, limit).map((s, i) => {
+    const m = medals[i] ?? `${i + 1}.`;
+    return `${m} ${at(s.username)}: ${s.score}/${totalQ} · ${(s.totalMs / 1000).toFixed(3)}s`;
+  });
+  return [`<b>${esc(title)}</b>`, ...rows].join('\n');
+}
+
+export function payoutBlock(roundId: number, awards: Award[], token: string, kind: 'prize' | 'refund'): string {
+  if (!awards.length) return '';
+  const header = kind === 'prize' ? `<b>💸 Admin payout for round #${roundId}</b> (send from the vault account):` : `<b>↩️ Refunds for round #${roundId}</b> (send from the vault account):`;
+  const lines = awards.map((a) => `<code>${esc(tipLine(a.username, a.amountMicro, token))}</code>`);
+  return [header, ...lines, `Then run <code>/markpaid ${roundId}</code>.`].join('\n');
+}

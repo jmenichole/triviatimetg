@@ -1,0 +1,91 @@
+// Copyright (c) 2026 Jamie Vargas. All rights reserved.
+
+import { parseAmount, percentToBps } from './money';
+import { parseSplits } from './pot';
+
+export interface Settings {
+  entryPriceMicro: number;
+  minPotMicro: number;
+  cutBps: number;
+  autoStart: boolean;
+  questionsPerRound: number;
+  questionMs: number;
+  payoutDecimals: number;
+  bigMinMicro: number;
+  bigCountdownMs: number;
+  bigSplitsBps: number[];
+}
+
+export interface Config {
+  botToken: string;
+  groupChatId: number | null;
+  adminIds: Set<number>;
+  vaultUsername: string;
+  cctipUsername: string;
+  token: string;
+  bigGameTag: string;
+  dbPath: string;
+  questionsPath: string;
+  defaults: Settings;
+}
+
+export const DEFAULT_ENTRY_PRICE = '0.25';
+export const DEFAULT_MIN_POT = '1.00';
+export const DEFAULT_BIG_MIN = '50';
+
+function amount(env: NodeJS.ProcessEnv, key: string, fallback: string): number {
+  const raw = env[key]?.trim() || fallback;
+  const v = parseAmount(raw);
+  if (v === null) throw new Error(`${key} must be a decimal amount, got "${raw}"`);
+  return v;
+}
+
+function int(env: NodeJS.ProcessEnv, key: string, fallback: number, min: number, max: number): number {
+  const raw = env[key]?.trim();
+  const v = raw ? Number(raw) : fallback;
+  if (!Number.isInteger(v) || v < min || v > max) throw new Error(`${key} must be an integer ${min}-${max}`);
+  return v;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { requireToken?: boolean } = {}): Config {
+  const requireToken = opts.requireToken ?? true;
+  const botToken = env.BOT_TOKEN?.trim() ?? '';
+  if (requireToken && !botToken) throw new Error('BOT_TOKEN is required (see .env.example)');
+
+  const cut = percentToBps(env.HOUSE_CUT_PERCENT?.trim() || '0');
+  if (cut === null || cut > 5000) throw new Error('HOUSE_CUT_PERCENT must be 0-50');
+  const splits = parseSplits(env.BIG_GAME_SPLITS?.trim() || '100');
+  if (!splits) throw new Error('BIG_GAME_SPLITS must be 1-3 descending percents totalling 100, e.g. 60,30,10');
+
+  const group = env.GROUP_CHAT_ID?.trim();
+  return {
+    botToken,
+    groupChatId: group ? Number(group) : null,
+    adminIds: new Set(
+      (env.ADMIN_IDS ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map(Number)
+        .filter((n) => Number.isInteger(n)),
+    ),
+    vaultUsername: (env.VAULT_USERNAME ?? '').trim().replace(/^@/, '').toLowerCase(),
+    cctipUsername: (env.CCTIP_BOT_USERNAME?.trim() || 'cctip_bot').replace(/^@/, '').toLowerCase(),
+    token: (env.TOKEN_SYMBOL?.trim() || 'USDC').toUpperCase(),
+    bigGameTag: env.BIG_GAME_TAG?.trim() || '#biggame',
+    dbPath: env.DB_PATH?.trim() || './data/trivia.db',
+    questionsPath: env.QUESTIONS_PATH?.trim() || './data/questions.json',
+    defaults: {
+      entryPriceMicro: amount(env, 'ENTRY_PRICE', DEFAULT_ENTRY_PRICE),
+      minPotMicro: amount(env, 'MIN_POT', DEFAULT_MIN_POT),
+      cutBps: cut,
+      autoStart: (env.AUTO_START?.trim() || 'true').toLowerCase() !== 'false',
+      questionsPerRound: int(env, 'QUESTIONS_PER_ROUND', 10, 1, 50),
+      questionMs: int(env, 'QUESTION_SECONDS', 15, 5, 120) * 1000,
+      payoutDecimals: int(env, 'PAYOUT_DECIMALS', 2, 0, 6),
+      bigMinMicro: amount(env, 'BIG_GAME_MIN', DEFAULT_BIG_MIN),
+      bigCountdownMs: int(env, 'BIG_GAME_COUNTDOWN_MINUTES', 10, 1, 120) * 60_000,
+      bigSplitsBps: splits,
+    },
+  };
+}

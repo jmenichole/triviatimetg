@@ -1,0 +1,532 @@
+// Copyright (c) 2026 Jamie Vargas. All rights reserved.
+
+import { Bot, Context, InlineKeyboard } from 'grammy';
+import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
+import { Config, Settings } from './config';
+import { Store } from './db';
+import { GameResult, TriviaGame } from './game';
+import { formatAmount, parseAmount, percentToBps } from './money';
+import { allocatePrizes, computePot, entriesFor, paidRoundReady, parseSplits } from './pot';
+import { pickRound, Question } from './questions';
+import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText } from './texts';
+import { applyTip } from './tipLedger';
+import { parseTipCommand, parseTipConfirmation, tipDedupeKey } from './tipParser';
+
+const AUTO_START_DELAY_MS = 30_000;
+const COUNTDOWN_TICK_MS = 30_000;
+
+interface BigLobbyState {
+  roundId: number;
+  messageId: number;
+  endsAt: number;
+  poolMicro: number;
+  lobby: BigGameLobby;
+  tick: NodeJS.Timeout;
+  end: NodeJS.Timeout;
+}
+
+export class TriviaBot {
+  readonly bot: Bot;
+  private game: TriviaGame | null = null;
+  private big: BigLobbyState | null = null;
+  private autoTimer: NodeJS.Timeout | null = null;
+
+  constructor(
+    private readonly config: Config,
+    private readonly store: Store,
+    private readonly bank: Question[],
+  ) {
+    this.bot = new Bot(config.botToken);
+    this.register();
+  }
+
+  private get s(): Settings {
+    return this.store.settings(this.config.defaults);
+  }
+
+  private get chatId(): number {
+    if (this.config.groupChatId === null) throw new Error('GROUP_CHAT_ID is not set');
+    return this.config.groupChatId;
+  }
+
+  private isAdmin(ctx: Context): boolean {
+    return !!ctx.from && this.config.adminIds.has(ctx.from.id);
+  }
+
+  private inGroup(ctx: Context): boolean {
+    return this.config.groupChatId !== null && ctx.chat?.id === this.config.groupChatId;
+  }
+
+  private say(text: string, extra: Record<string, unknown> = {}) {
+    return this.bot.api.sendMessage(this.chatId, text, { parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...extra });
+  }
+
+  /** Startup recovery: anything left mid-game by a crash/restart is unwound without losing money. */
+  recover(): string[] {
+    const notes: string[] = [];
+    for (const r of this.store.roundsWithStatus(['running', 'lobby'])) {
+      this.store.tx(() => {
+        if (r.kind === 'paid') {
+          for (const p of this.store.roundPlayers(r.id)) this.store.addBalance(p.username, p.charged_micro);
+          notes.push(`Paid round #${r.id} was interrupted; entries returned to players' balances.`);
+        } else {
+          const reserved = -this.store.poolNetForRound(r.id);
+          if (reserved > 0) this.store.poolAdd(reserved, 'restore:interrupted', r.id);
+          notes.push(`Big Game #${r.id} was interrupted; the prize pool was restored.`);
+        }
+        this.store.setRoundStatus(r.id, 'interrupted', true);
+      });
+    }
+    return notes;
+  }
+
+  private register(): void {
+    const b = this.bot;
+
+    b.command(['start', 'help'], (ctx) =>
+      ctx.reply(
+        [
+          '<b>🎯 Trivia Time</b>',
+          'Skill trivia for this group. /rules for how it works.',
+          '/pot: pot and entrants · /balance: your entries · /bigpool: Big Game pool',
+          'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
+        ].join('\n'),
+        { parse_mode: 'HTML' },
+      ),
+    );
+    b.command('chatid', (ctx) => ctx.reply(`Chat ID: <code>${ctx.chat.id}</code>`, { parse_mode: 'HTML' }));
+    b.command('rules', (ctx) => ctx.reply(rulesText(this.s, this.config), { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }));
+
+    b.command('pot', (ctx) => {
+      const s = this.s;
+      const entrants = this.store.entrants(s.entryPriceMicro).map((e) => e.username);
+      return ctx.reply(potText(computePot(entrants.length, s.entryPriceMicro, s.cutBps), s, entrants, this.config.token, s.autoStart), { parse_mode: 'HTML' });
+    });
+
+    b.command('balance', (ctx) => {
+      const u = ctx.from?.username;
+      if (!u) return ctx.reply('Set a Telegram username to play.');
+      const s = this.s;
+      const bal = this.store.balance(u);
+      const { entries, leftoverMicro } = entriesFor(bal, s.entryPriceMicro);
+      return ctx.reply(`${at(u)}: ${entries} entr${entries === 1 ? 'y' : 'ies'} (credit ${money(bal, this.config.token)}${leftoverMicro ? `, ${money(leftoverMicro, this.config.token)} toward the next` : ''})`, {
+        parse_mode: 'HTML',
+      });
+    });
+
+    b.command('bigpool', (ctx) => {
+      const s = this.s;
+      const pool = this.store.poolBalance();
+      const short = poolShortfall(pool, s.bigMinMicro);
+      return ctx.reply(
+        [
+          `<b>🏆 Big Game pool:</b> ${money(pool, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}`,
+          short > 0 ? `Needs ${money(short, this.config.token)} more. Sponsor with <code>/tip AMOUNT ${this.config.token} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)}</code>` : 'Ready!',
+          `Prizes: ${splitsText(s.bigSplitsBps)}. ${FREE_TO_PLAY}`,
+        ].join('\n'),
+        { parse_mode: 'HTML' },
+      );
+    });
+
+    // ---- admin ----
+    const admin = (name: string, fn: (ctx: Context, args: string) => unknown) =>
+      b.command(name, async (ctx) => {
+        if (!this.isAdmin(ctx)) return ctx.reply('Admins only.');
+        return fn(ctx, (ctx.match as string | undefined)?.trim() ?? '');
+      });
+
+    admin('startround', async (ctx) => {
+      if (!this.inGroup(ctx)) return ctx.reply('Run this in the game group.');
+      const err = this.startPaidRound();
+      if (err) return ctx.reply(err);
+    });
+
+    admin('cancelround', (ctx) => {
+      if (!this.game || !this.game.isRunning() || this.game.title.startsWith('Big Game')) return ctx.reply('No paid round is running. (Use /cancelbig for a Big Game.)');
+      this.game.cancel();
+      return ctx.reply('Cancelling the round. Refund lines will follow.');
+    });
+
+    admin('cancelbig', (ctx) => {
+      if (this.big) {
+        this.endBigLobby(true).catch((e) => console.error(e));
+        return ctx.reply('Big Game countdown cancelled. The pool stays for the next one.');
+      }
+      if (this.game?.isRunning() && this.game.title.startsWith('Big Game')) {
+        this.game.cancel();
+        return ctx.reply('Cancelling the Big Game. The pool stays for the next one.');
+      }
+      return ctx.reply('No Big Game in progress.');
+    });
+
+    admin('markpaid', (ctx, args) => {
+      const id = Number(args.replace('#', ''));
+      if (!Number.isInteger(id) || id <= 0) return ctx.reply('Usage: /markpaid <roundId>');
+      if (!this.store.round(id)) return ctx.reply(`Round #${id} not found.`);
+      const n = this.store.markPaid(id);
+      return ctx.reply(n ? `Round #${id}: ${n} payout${n === 1 ? '' : 's'} marked paid.` : `Round #${id} has no pending payouts.`);
+    });
+
+    admin('pending', (ctx) => {
+      const rows = this.store.pendingPayouts();
+      if (!rows.length) return ctx.reply('No pending payouts.');
+      return ctx.reply(
+        rows.map((r) => `#${r.round_id} ${r.kind}: <code>/tip ${formatAmount(r.amount_micro)} ${this.config.token} @${esc(r.username)}</code>`).join('\n'),
+        { parse_mode: 'HTML' },
+      );
+    });
+
+    admin('setprice', (ctx, args) => {
+      const v = parseAmount(args);
+      if (v === null || v <= 0) return ctx.reply('Usage: /setprice 0.25');
+      this.store.setSetting('entryPriceMicro', String(v));
+      return ctx.reply(`Entry price set to ${formatAmount(v)} ${this.config.token} per entry.`);
+    });
+
+    admin('setmin', (ctx, args) => {
+      const v = parseAmount(args);
+      if (v === null || v <= 0) return ctx.reply('Usage: /setmin 1.00');
+      this.store.setSetting('minPotMicro', String(v));
+      this.scheduleAutoStart();
+      return ctx.reply(`Minimum pot set to ${formatAmount(v)} ${this.config.token}.`);
+    });
+
+    admin('setcut', (ctx, args) => {
+      const v = percentToBps(args);
+      if (v === null || v > 5000) return ctx.reply('Usage: /setcut 5   (percent, 0-50)');
+      this.store.setSetting('cutBps', String(v));
+      return ctx.reply(`House cut set to ${args.replace(/%$/, '')}%.`);
+    });
+
+    admin('setbigmin', (ctx, args) => {
+      const v = parseAmount(args);
+      if (v === null || v <= 0) return ctx.reply('Usage: /setbigmin 50');
+      this.store.setSetting('bigMinMicro', String(v));
+      this.maybeTriggerBig();
+      return ctx.reply(`Big Game minimum pool set to ${formatAmount(v)} ${this.config.token}.`);
+    });
+
+    admin('setcountdown', (ctx, args) => {
+      const m = Number(args);
+      if (!Number.isInteger(m) || m < 1 || m > 120) return ctx.reply('Usage: /setcountdown 10   (minutes, 1-120)');
+      this.store.setSetting('bigCountdownMs', String(m * 60_000));
+      return ctx.reply(`Big Game countdown set to ${m} minute${m === 1 ? '' : 's'}.`);
+    });
+
+    admin('setbigsplit', (ctx, args) => {
+      const v = parseSplits(args);
+      if (!v) return ctx.reply('Usage: /setbigsplit 60 30 10   (1-3 descending percents totalling 100)');
+      this.store.setSetting('bigSplitsBps', JSON.stringify(v));
+      return ctx.reply(`Big Game prizes: ${splitsText(v)}.`);
+    });
+
+    // Manual fallback when a confirmation cannot be forwarded: /credit @user 0.50 [#biggame]
+    admin('credit', async (ctx, args) => {
+      const m = /^@?([A-Za-z0-9_]{3,32})\s+([0-9.,]+)(.*)$/.exec(args);
+      const amt = m ? parseAmount(m[2]) : null;
+      if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for a sponsor tip)`);
+      const tagged = m[3].toLowerCase().includes(this.config.bigGameTag.toLowerCase());
+      const key = `admin:${ctx.message?.message_id}:${ctx.chat?.id}`;
+      await this.handleTip({ sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged }, key, 'admin');
+    });
+
+    // ---- buttons ----
+    b.callbackQuery(/^a:(\d+):(\d+):(\d+)$/, (ctx) => {
+      const [, rid, q, opt] = ctx.match as RegExpMatchArray;
+      if (!this.game || this.game.roundId !== Number(rid)) return ctx.answerCallbackQuery({ text: 'This game is over.' });
+      return ctx.answerCallbackQuery({ text: this.game.answer(ctx.from.username, Number(q), Number(opt)) });
+    });
+
+    b.callbackQuery(/^j:(\d+)$/, async (ctx) => {
+      const rid = Number((ctx.match as RegExpMatchArray)[1]);
+      if (!this.big || this.big.roundId !== rid) return ctx.answerCallbackQuery({ text: 'Joining is closed.' });
+      const r = this.big.lobby.join(ctx.from.id, ctx.from.username);
+      const text = { joined: "You're in! Free to play. Good luck 🍀", already: "You're already in.", closed: 'Joining is closed.', no_username: 'Set a Telegram username to play.' }[r];
+      if (r === 'joined') this.store.touchPlayer(ctx.from.username!, ctx.from.id);
+      return ctx.answerCallbackQuery({ text });
+    });
+
+    // ---- tip ingestion ----
+    b.on('message', async (ctx) => {
+      const msg = ctx.message;
+      const text = msg.text ?? msg.caption ?? '';
+      if (!text) return;
+      const parseOpts = { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTag };
+
+      // 1) A player's own "/tip ... @vault #biggame" command: remember the sponsor intent.
+      if (this.inGroup(ctx) && ctx.from && !ctx.from.is_bot && ctx.from.username) {
+        const cmd = parseTipCommand(text, parseOpts);
+        if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro);
+      }
+
+      // 2) A forwarded @cctip_bot confirmation. Telegram sets forward_origin; it cannot be faked by the forwarder.
+      const origin = msg.forward_origin;
+      if (origin?.type === 'user' && origin.sender_user.is_bot && origin.sender_user.username?.toLowerCase() === this.config.cctipUsername) {
+        const parsed = parseTipConfirmation(text, parseOpts);
+        if (!parsed) return ctx.reply("I couldn't read that as a tip to the vault. An admin can credit it manually.");
+        await this.handleTip(parsed, tipDedupeKey(origin.date, text), 'forward', ctx);
+        return;
+      }
+
+      // 3) Direct confirmation from @cctip_bot. Telegram normally does NOT deliver other bots' messages
+      //    to bots, so this path is kept only in case that ever changes or a relay is used.
+      if (this.inGroup(ctx) && ctx.from?.is_bot && ctx.from.username?.toLowerCase() === this.config.cctipUsername && !origin) {
+        const parsed = parseTipConfirmation(text, parseOpts);
+        if (parsed) await this.handleTip(parsed, tipDedupeKey(msg.date, text), 'direct');
+      }
+    });
+
+    b.catch((err) => console.error('bot error', err.error));
+  }
+
+  async handleTip(parsed: Parameters<typeof applyTip>[2], key: string, source: 'direct' | 'forward' | 'admin', ctx?: Context): Promise<void> {
+    const out = applyTip(this.store, this.s, parsed, key, source);
+    // Outside the group (e.g. a DM forward) answer the sender directly; group gets the public notice.
+    const reply = (t: string) => (ctx && !this.inGroup(ctx) ? ctx.reply(t, { parse_mode: 'HTML' }) : Promise.resolve());
+    if (out.status === 'duplicate') {
+      if (ctx) await ctx.reply('That tip was already counted.');
+      return;
+    }
+    if (out.status === 'entry') {
+      const t = `🎟 ${at(out.sender)} +${money(out.amountMicro, this.config.token)} → ${out.entries} entr${out.entries === 1 ? 'y' : 'ies'}.`;
+      await reply(t);
+      if (this.config.groupChatId !== null) await this.say(t);
+      this.scheduleAutoStart();
+    } else {
+      const s = this.s;
+      const t = `🏆 ${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.`;
+      await reply(t);
+      if (this.config.groupChatId !== null) await this.say(t);
+      this.maybeTriggerBig();
+    }
+  }
+
+  // ---------------- paid rounds ----------------
+
+  private busy(): boolean {
+    return !!this.big || !!this.game?.isRunning();
+  }
+
+  private scheduleAutoStart(): void {
+    const s = this.s;
+    if (!s.autoStart || this.autoTimer || this.busy() || this.config.groupChatId === null) return;
+    const n = this.store.entrants(s.entryPriceMicro).length;
+    if (!paidRoundReady(n, s.entryPriceMicro, s.cutBps, s.minPotMicro)) return;
+    this.say(`⏳ Pot reached the minimum. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries!`).catch(() => undefined);
+    this.autoTimer = setTimeout(() => {
+      this.autoTimer = null;
+      const err = this.startPaidRound();
+      if (err) this.say(esc(err)).catch(() => undefined);
+    }, AUTO_START_DELAY_MS);
+  }
+
+  /** Returns an error string, or null when the round started. */
+  startPaidRound(): string | null {
+    if (this.busy()) return 'A game is already in progress.';
+    const s = this.s;
+    const entrants = this.store.entrants(s.entryPriceMicro);
+    if (!paidRoundReady(entrants.length, s.entryPriceMicro, s.cutBps, s.minPotMicro)) {
+      const p = computePot(entrants.length, s.entryPriceMicro, s.cutBps);
+      return `Pot is ${formatAmount(p.potMicro)} ${this.config.token}; it needs ${formatAmount(s.minPotMicro)} to start.`;
+    }
+    const questions = pickRound(this.bank, s.questionsPerRound);
+    const pot = computePot(entrants.length, s.entryPriceMicro, s.cutBps);
+    const roundId = this.store.tx(() => {
+      const id = this.store.createRound({ kind: 'paid', status: 'running', entryPriceMicro: s.entryPriceMicro, cutBps: s.cutBps, grossMicro: pot.grossMicro, potMicro: pot.potMicro });
+      for (const e of entrants) {
+        this.store.addBalance(e.username, -s.entryPriceMicro);
+        this.store.addRoundPlayer(id, e.username, e.user_id, s.entryPriceMicro);
+      }
+      return id;
+    });
+    if (this.autoTimer) {
+      clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+    const game = new TriviaGame(this.bot.api, this.chatId, roundId, `Round #${roundId}`, entrants.map((e) => e.username), questions, s.questionMs);
+    this.game = game;
+    this.say(
+      `<b>🎯 Round #${roundId} starting!</b>\nPot: ${money(pot.potMicro, this.config.token)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Only entrants can answer.`,
+    )
+      .then(() => game.run())
+      .then((res) => this.finishPaid(roundId, pot.potMicro, res))
+      .catch(async (e) => {
+        console.error('round failed', e);
+        game.cancel();
+        await this.finishPaid(roundId, pot.potMicro, { cancelled: true, standings: [], questionCount: 0 });
+      });
+    return null;
+  }
+
+  private async finishPaid(roundId: number, potMicro: number, res: GameResult): Promise<void> {
+    const players = this.store.roundPlayers(roundId);
+    const refund = async (why: string, status: string) => {
+      const awards = players.map((p) => ({ username: p.username, amountMicro: p.charged_micro, place: 0 }));
+      this.store.tx(() => {
+        for (const a of awards) this.store.addPayout(roundId, a.username, a.amountMicro, null, 'refund');
+        this.store.setRoundStatus(roundId, status, true);
+      });
+      await this.say(`${why}\n\n${payoutBlock(roundId, awards, this.config.token, 'refund')}`);
+    };
+    try {
+      if (res.cancelled) {
+        await refund(`<b>Round #${roundId} cancelled.</b>`, 'cancelled');
+        return;
+      }
+      for (const st of res.standings) this.store.setResult(roundId, st.username, st.score, st.totalMs);
+      const alloc = allocatePrizes(res.standings, potMicro, [10000], this.s.payoutDecimals);
+      await this.say(leaderboardText(`🏁 Round #${roundId} results`, res.standings, res.questionCount));
+      if (!alloc.awards.length) {
+        await refund('Nobody answered correctly, so there is no winner. Entries are refunded.', 'nowinner');
+        return;
+      }
+      this.store.tx(() => {
+        for (const a of alloc.awards) this.store.addPayout(roundId, a.username, a.amountMicro, a.place, 'prize');
+        this.store.setRoundStatus(roundId, 'completed', true);
+      });
+      const winners = alloc.awards.map((a) => at(a.username)).join(', ');
+      const tie = alloc.awards.length > 1 ? ` (exact tie, pot split ${alloc.awards.length} ways)` : '';
+      await this.say(
+        `🏆 Winner${alloc.awards.length > 1 ? 's' : ''}: ${winners}${tie}. Payout pending.\n\n${payoutBlock(roundId, alloc.awards, this.config.token, 'prize')}` +
+          (alloc.remainderMicro > 0 ? `\n<i>Unallocated rounding: ${money(alloc.remainderMicro, this.config.token)} stays in the vault.</i>` : ''),
+      );
+    } finally {
+      this.game = null;
+      this.afterGame();
+    }
+  }
+
+  private afterGame(): void {
+    // A Big Game that became ready during a paid round goes first; then paid auto start.
+    setTimeout(() => {
+      this.maybeTriggerBig();
+      this.scheduleAutoStart();
+    }, 5_000);
+  }
+
+  // ---------------- Big Game ----------------
+
+  maybeTriggerBig(): void {
+    if (this.config.groupChatId === null) return;
+    const s = this.s;
+    const pool = this.store.poolBalance();
+    const ready = shouldTriggerBigGame({
+      poolMicro: pool,
+      minMicro: s.bigMinMicro,
+      phase: this.big ? 'countdown' : this.game?.isRunning() && this.game.title.startsWith('Big Game') ? 'running' : 'idle',
+      otherGameRunning: !!this.game?.isRunning(),
+    });
+    if (!ready) return;
+    if (this.autoTimer) {
+      clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+    this.openBigLobby(pool).catch((e) => console.error('big lobby failed', e));
+  }
+
+  private async openBigLobby(poolMicro: number): Promise<void> {
+    const s = this.s;
+    const roundId = this.store.tx(() => {
+      const id = this.store.createRound({ kind: 'big', status: 'lobby', potMicro: poolMicro, grossMicro: poolMicro });
+      this.store.poolAdd(-poolMicro, 'reserve', id); // reserve the pool for this game
+      return id;
+    });
+    const endsAt = Date.now() + s.bigCountdownMs;
+    const lobby = new BigGameLobby();
+    const kb = new InlineKeyboard().text('🎮 Join free', `j:${roundId}`);
+    const render = () =>
+      bigAnnouncementText({ roundId, poolMicro, token: this.config.token, msLeft: endsAt - Date.now(), joined: lobby.count(), splitsBps: s.bigSplitsBps, questions: s.questionsPerRound });
+    const msg = await this.say(render(), { reply_markup: kb });
+    await this.bot.api.pinChatMessage(this.chatId, msg.message_id, { disable_notification: false }).catch(() => undefined);
+    const tick = setInterval(() => {
+      this.bot.api.editMessageText(this.chatId, msg.message_id, render(), { parse_mode: 'HTML', reply_markup: kb }).catch(() => undefined);
+    }, COUNTDOWN_TICK_MS);
+    const end = setTimeout(() => this.endBigLobby(false).catch((e) => console.error(e)), s.bigCountdownMs);
+    this.big = { roundId, messageId: msg.message_id, endsAt, poolMicro, lobby, tick, end };
+  }
+
+  private async endBigLobby(cancelled: boolean): Promise<void> {
+    const st = this.big;
+    if (!st) return;
+    this.big = null;
+    clearInterval(st.tick);
+    clearTimeout(st.end);
+    st.lobby.close();
+    await this.bot.api.unpinChatMessage(this.chatId, st.messageId).catch(() => undefined);
+    await this.bot.api.editMessageReplyMarkup(this.chatId, st.messageId, { reply_markup: undefined }).catch(() => undefined);
+
+    const releasePool = (status: string) =>
+      this.store.tx(() => {
+        this.store.poolAdd(st.poolMicro, 'release', st.roundId);
+        this.store.setRoundStatus(st.roundId, status, true);
+      });
+
+    if (cancelled || st.lobby.count() === 0) {
+      releasePool('cancelled');
+      if (!cancelled) await this.say('Nobody joined the Big Game, so the pool carries over to the next one.');
+      this.afterGame();
+      return;
+    }
+    const s = this.s;
+    this.store.tx(() => {
+      for (const [u, id] of st.lobby.entries()) this.store.addRoundPlayer(st.roundId, u, id, 0);
+      this.store.setRoundStatus(st.roundId, 'running');
+    });
+    const players = st.lobby.usernames();
+    const game = new TriviaGame(this.bot.api, this.chatId, st.roundId, `Big Game #${st.roundId}`, players, pickRound(this.bank, s.questionsPerRound), s.questionMs);
+    this.game = game;
+    await this.say(`<b>🚨 Big Game #${st.roundId} is LIVE!</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. ${FREE_TO_PLAY}`);
+    let res: GameResult;
+    try {
+      res = await game.run();
+    } catch (e) {
+      console.error('big game failed', e);
+      res = { cancelled: true, standings: [], questionCount: 0 };
+    }
+    try {
+      if (res.cancelled) {
+        releasePool('cancelled');
+        await this.say(`Big Game #${st.roundId} was cancelled. The pool carries over.`);
+        return;
+      }
+      for (const r of res.standings) this.store.setResult(st.roundId, r.username, r.score, r.totalMs);
+      const alloc = allocatePrizes(res.standings, st.poolMicro, s.bigSplitsBps, s.payoutDecimals);
+      this.store.tx(() => {
+        for (const a of alloc.awards) this.store.addPayout(st.roundId, a.username, a.amountMicro, a.place, 'prize');
+        if (alloc.remainderMicro > 0) this.store.poolAdd(alloc.remainderMicro, 'unallocated', st.roundId);
+        this.store.setRoundStatus(st.roundId, alloc.awards.length ? 'completed' : 'nowinner', true);
+      });
+      await this.say(leaderboardText(`🏁 Big Game #${st.roundId} results`, res.standings, res.questionCount));
+      if (!alloc.awards.length) {
+        await this.say('Nobody answered correctly, so the whole pool carries over to the next Big Game.');
+        return;
+      }
+      const places = alloc.awards.map((a) => `#${a.place} ${at(a.username)}: ${money(a.amountMicro, this.config.token)}`).join('\n');
+      await this.say(
+        `<b>🏆 Big Game winners</b>\n${places}\n\n${payoutBlock(st.roundId, alloc.awards, this.config.token, 'prize')}` +
+          (alloc.remainderMicro > 0 ? `\n<i>${money(alloc.remainderMicro, this.config.token)} unallocated (rounding/unused places) returns to the pool.</i>` : ''),
+      );
+    } finally {
+      this.game = null;
+      this.afterGame();
+    }
+  }
+
+  async start(): Promise<void> {
+    await this.bot.api.setMyCommands([
+      { command: 'rules', description: 'How Trivia Time works' },
+      { command: 'pot', description: 'Current pot and entrants' },
+      { command: 'balance', description: 'Your entries' },
+      { command: 'bigpool', description: 'Big Game sponsor pool' },
+      { command: 'chatid', description: 'Show this chat ID' },
+    ]);
+    const notes = this.recover();
+    if (notes.length && this.config.groupChatId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
+    void this.bot.start({ allowed_updates: ['message', 'callback_query'], onStart: (me) => console.log(`Trivia Time running as @${me.username}`) });
+    setTimeout(() => {
+      this.maybeTriggerBig();
+      this.scheduleAutoStart();
+    }, 3_000);
+  }
+}
+

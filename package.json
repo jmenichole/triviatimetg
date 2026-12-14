@@ -1,0 +1,29 @@
+{
+  "name": "trivia-time",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trivia Time: a Telegram skill-trivia bot with Cwallet tip entries and free Big Game freerolls.",
+  "license": "UNLICENSED",
+  "author": "Jamie Vargas",
+  "main": "dist/index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "dotenv": "^16.4.7",
+    "grammy": "^1.33.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

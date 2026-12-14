@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Jamie Vargas. All rights reserved.
+# Copy to fly.toml and set "app" to your app name. The bot long-polls, so no HTTP service is needed.
+app = "trivia-time"
+primary_region = "iad"
+
+[build]
+
+[env]
+  DB_PATH = "/var/lib/trivia/trivia.db"
+
+[[mounts]]
+  source = "trivia_data"
+  destination = "/var/lib/trivia"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
