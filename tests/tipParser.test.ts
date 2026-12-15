@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Sample strings are ASSUMED formats. Replace/extend with real @cctip_bot output before launch.
 import { describe, expect, it } from 'vitest';
-import { parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey } from '../src/tipParser';
+import { isGroupWalletMessage, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey } from '../src/tipParser';
 
 const opts = { vaultUsername: 'TriviaVault', token: 'USDC', tag: '#biggame' };
 
@@ -78,6 +78,15 @@ describe('parseVaultPayout', () => {
     expect(parseVaultPayout('@TriviaVault tipped @TriviaVault 1 USDC', opts)).toBeNull();
     expect(parseVaultPayout('@TriviaVault tipped @alice 1 USDC each', opts)).toBeNull();
     expect(parseVaultPayout('@TriviaVault tipped @alice 1 USDT', opts)).toBeNull();
+  });
+});
+
+describe('isGroupWalletMessage', () => {
+  it('accepts a wallet-bot post or a message sent via that bot, in the group', () => {
+    expect(isGroupWalletMessage('cctip_bot', undefined, 'cctip_bot')).toBe(true);
+    expect(isGroupWalletMessage('alice', 'cctip_bot', '@cctip_bot')).toBe(true);
+    expect(isGroupWalletMessage('alice', undefined, 'cctip_bot')).toBe(false);
+    expect(isGroupWalletMessage(undefined, undefined, 'cctip_bot')).toBe(false);
   });
 });
 

@@ -41,6 +41,8 @@ describe('copy', () => {
     expect(t).toContain('general trivia');
     expect(t).toContain('alternate topic');
     expect(t).toContain('Funders choose the topic');
+    expect(t.toLowerCase()).not.toContain('forward');
+    expect(t).toContain('paid in the group');
     expect(FREE_TO_PLAY).toBe('Free to play. No purchase necessary.');
   });
   it('the Big Game announcement says free to play', () => {

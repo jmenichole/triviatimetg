@@ -9,10 +9,10 @@ import { GameResult, TriviaGame } from './game';
 import { formatAmount, parseAmount, percentToBps } from './money';
 import { allocatePrizes, computePot, entriesFor, paidRoundReady, parseSplits } from './pot';
 import { pickRound, Question } from './questions';
-import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText } from './texts';
+import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
 import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
 import { applyTip } from './tipLedger';
-import { ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
+import { isGroupWalletMessage, ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
 
 const AUTO_START_DELAY_MS = 30_000;
 const COUNTDOWN_TICK_MS = 30_000;
@@ -91,7 +91,8 @@ export class TriviaBot {
         [
           '<b>🎯 Trivia Time</b>',
           'Skill trivia for this group. /rules for how it works.',
-          '/pot: pot and entrants · /balance: your entries · /bigpool: Big Game pool · /topics: question topics',
+          'Paste one entry line in the group. /pot has it. The wallet confirmation there is the buy-in.',
+          '/pot · /balance · /bigpool · /topics',
           'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /settopic /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
         ].join('\n'),
         { parse_mode: 'HTML' },
@@ -103,7 +104,10 @@ export class TriviaBot {
     b.command('pot', (ctx) => {
       const s = this.s;
       const entrants = this.store.entrants(s.entryPriceMicro).map((e) => e.username);
-      return ctx.reply(potText(computePot(entrants.length, s.entryPriceMicro, s.cutBps), s, entrants, this.config.token, s.autoStart), { parse_mode: 'HTML' });
+      return ctx.reply(potText(computePot(entrants.length, s.entryPriceMicro, s.cutBps), s, entrants, this.config.token, s.autoStart), {
+        parse_mode: 'HTML',
+        reply_markup: this.entryKeyboard(),
+      });
     });
 
     b.command('balance', (ctx) => {
@@ -275,28 +279,31 @@ export class TriviaBot {
         if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), cmd.topic);
       }
 
-      // 2) A forwarded @cctip_bot confirmation. Telegram sets forward_origin; it cannot be faked by the forwarder.
+      // 2) Wallet confirmation in the group. That post records the buy-in or marks a payout paid. No forward.
       const origin = msg.forward_origin;
+      if (this.inGroup(ctx) && !origin && isGroupWalletMessage(ctx.from?.username, msg.via_bot?.username, this.config.cctipUsername)) {
+        const key = tipDedupeKey(msg.date, text);
+        if (await this.settlePayout(text, key, ctx)) return;
+        const parsed = parseTipConfirmation(text, parseOpts);
+        if (parsed) await this.handleTip(parsed, key, 'direct', ctx);
+        return;
+      }
+
+      // 3) A forwarded wallet confirmation still counts, for a receipt that was not posted in the game group.
       if (origin?.type === 'user' && origin.sender_user.is_bot && origin.sender_user.username?.toLowerCase() === this.config.cctipUsername) {
         const key = tipDedupeKey(origin.date, text);
         if (await this.settlePayout(text, key, ctx)) return;
         const parsed = parseTipConfirmation(text, parseOpts);
         if (!parsed) return ctx.reply("I couldn't read that as a tip to the vault. An admin can credit it manually.");
         await this.handleTip(parsed, key, 'forward', ctx);
-        return;
-      }
-
-      // 3) Direct confirmation from @cctip_bot. Telegram normally does NOT deliver other bots' messages
-      //    to bots, so this path is kept only in case that ever changes or a relay is used.
-      if (this.inGroup(ctx) && ctx.from?.is_bot && ctx.from.username?.toLowerCase() === this.config.cctipUsername && !origin) {
-        const key = tipDedupeKey(msg.date, text);
-        if (await this.settlePayout(text, key, ctx)) return;
-        const parsed = parseTipConfirmation(text, parseOpts);
-        if (parsed) await this.handleTip(parsed, key, 'direct');
       }
     });
 
     b.catch((err) => console.error('bot error', err.error));
+  }
+
+  private entryKeyboard(): InlineKeyboard {
+    return new InlineKeyboard().copyText('Copy entry', tipLine(this.config.vaultUsername, this.s.entryPriceMicro, this.config.token));
   }
 
   private validTopics(): Set<string> {
@@ -330,7 +337,9 @@ export class TriviaBot {
       if (ctx) await ctx.reply('That vault tip was already counted, or it does not match a pending payout.');
       return true;
     }
-    const note = `✅ Autopaid ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} for round #${settled.roundId}.`;
+    const kind = this.store.payouts(settled.roundId).find((p) => p.id === settled.id)?.kind;
+    const verb = kind === 'refund' ? 'Refunded in the group' : 'Paid in the group';
+    const note = `✅ ${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`;
     if (ctx && !this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
     if (this.config.groupChatId !== null) await this.say(note);
     else if (ctx && this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
@@ -375,7 +384,7 @@ export class TriviaBot {
     if (!s.autoStart || this.autoTimer || this.busy() || this.config.groupChatId === null) return;
     const n = this.store.entrants(s.entryPriceMicro).length;
     if (!paidRoundReady(n, s.entryPriceMicro, s.cutBps, s.minPotMicro)) return;
-    this.say(`⏳ Pot reached the minimum. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries!`).catch(() => undefined);
+    this.say(`⏳ Pot reached the minimum. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries!`, { reply_markup: this.entryKeyboard() }).catch(() => undefined);
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       const err = this.startPaidRound();

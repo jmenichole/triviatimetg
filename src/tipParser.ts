@@ -171,6 +171,13 @@ export function parseTipCommand(text: string, opts: ParseOptions): ParsedTipComm
 }
 
 /** Stable key used to make sure the same confirmation is never credited twice. */
+/** True when this group message is from the wallet bot, or was sent via that bot. */
+export function isGroupWalletMessage(fromUsername: string | undefined, viaBotUsername: string | undefined, walletUsername: string): boolean {
+  const wallet = walletUsername.replace(/^@/, '').toLowerCase();
+  if (!wallet) return false;
+  return fromUsername?.replace(/^@/, '').toLowerCase() === wallet || viaBotUsername?.replace(/^@/, '').toLowerCase() === wallet;
+}
+
 export function tipDedupeKey(originDateUnix: number, text: string): string {
   // FNV-1a 32-bit over the normalized text; combined with Telegram's original send time.
   let h = 0x811c9dc5;

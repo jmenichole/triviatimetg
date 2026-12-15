@@ -39,9 +39,9 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
     '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.',
     '',
     '<b>Paid rounds</b>',
-    `• Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Tip the vault in this group through @cctip_bot:`,
+    `• Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Paste one line in this group:`,
     `  <code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(c.token)} @${esc(vault)}</code>`,
-    '• Then forward the @cctip_bot confirmation to me (here or in a DM) so I can credit you. One entry is used per round; extra entries carry over.',
+    '• That tip is the buy-in. The wallet bot’s confirmation in this group records it. One entry is used per round; extra credit carries over.',
     `• Pot = all entries${s.cutBps > 0 ? ` minus a ${bpsToPercent(s.cutBps)}% house cut` : ' (no house cut)'}. A round starts once the pot reaches ${money(s.minPotMicro, c.token)}.`,
     '• Buy-in rounds use general trivia, or one alternate topic an admin sets with /settopic.',
     '',
@@ -56,7 +56,8 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
     `• ${s.questionsPerRound} multiple-choice questions, ${Math.round(s.questionMs / 1000)} seconds each. Only players in the game can answer, one answer per question, first tap counts.`,
     '• Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
     '• If players are still tied to the millisecond, the prize is split evenly. You need at least one correct answer to win a prize.',
-    '• The winner is paid from the vault account. The bot posts a /tip line; send it through @cctip_bot, then forward the confirmation and the payout is marked paid. The bot has no wallet. Telegram username required.',
+    '• The winner is paid in the group from the vault account. The wallet bot’s confirmation in the group marks it paid. The winner does nothing after the round. The bot has no wallet. Telegram username required.',
+    '• A cancelled round, or a round nobody answers correctly, is refunded in the group the same way.',
   ].join('\n');
 }
 
@@ -107,9 +108,14 @@ export function leaderboardText(title: string, standings: Standing[], totalQ: nu
   return [`<b>${esc(title)}</b>`, ...rows].join('\n');
 }
 
+/** Round result. Amounts only: the vault pays in the group, and the wallet confirmation marks it paid. */
 export function payoutBlock(roundId: number, awards: Award[], token: string, kind: 'prize' | 'refund'): string {
   if (!awards.length) return '';
-  const header = kind === 'prize' ? `<b>💸 Autopay for round #${roundId}</b> (send from the vault account):` : `<b>↩️ Refunds for round #${roundId}</b> (send from the vault account):`;
-  const lines = awards.map((a) => `<code>${esc(tipLine(a.username, a.amountMicro, token))}</code>`);
-  return [header, ...lines, `Forward the @cctip_bot confirmation to mark it paid, or run <code>/markpaid ${roundId}</code>.`].join('\n');
+  const header = kind === 'prize' ? `<b>Paid in the group · round #${roundId}</b>` : `<b>Refunded in the group · round #${roundId}</b>`;
+  const lines = awards.map((a) => `${at(a.username)}: ${money(a.amountMicro, token)}`);
+  const foot =
+    kind === 'prize'
+      ? 'The vault account pays that in this group. The wallet confirmation here marks it paid.'
+      : 'The vault account refunds that in this group. The wallet confirmation here marks it paid.';
+  return [header, ...lines, foot].join('\n');
 }

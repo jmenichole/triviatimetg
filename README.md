@@ -4,18 +4,13 @@ A Telegram skill-trivia bot for groups. Players pay entry with Cwallet tips thro
 
 Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
-> **The bot never moves money.** It has no wallet keys and no payment API. It only reads tip confirmations, keeps a ledger in SQLite, and posts ready-to-copy `/tip` lines. An admin sends each line from the vault account. Forwarding that confirmation marks the matching payout paid.
+> **The bot never moves money.** It has no wallet keys and no payment API. It reads the wallet bot’s confirmation in the game group. That message records a buy-in and marks a payout paid. The vault account still sends the winner’s tip itself.
 
 ---
 
 ## ⚠️ Read before going live
 
-1. **Telegram bots cannot see other bots' messages.** Telegram's Bot FAQ says bots "will not be able to see messages from other bots regardless of mode" (https://core.telegram.org/bots/faq). So Trivia Time **cannot read @cctip_bot's confirmations directly** in the group. The working flow is:
-   - the player tips the vault in the group: `/tip 0.25 USDC @YourVault`
-   - the player **forwards @cctip_bot's confirmation message** to Trivia Time (in the group or in a DM).
-   - Trivia Time checks Telegram's `forward_origin`. It must be the real `@cctip_bot` account, which the forwarder can't fake. Then it parses the tip and credits it. Each confirmation is deduplicated, so forwarding it twice does nothing.
-   - Fallback: an admin can run `/credit @user 0.25` (or `/credit @user 50 #biggame`) after checking the vault's Cwallet history.
-   - A direct listener for @cctip_bot messages is still wired in, in case Telegram ever delivers them.
+1. **A normal round uses the wallet confirmation in the group.** The player pastes one entry line (`/tip 0.25 USDC @YourVault`). @cctip_bot posts the confirmation in the group. Trivia Time reads that post (or a message sent via @cctip_bot) and credits the buy-in. The same kind of post from the vault to a winner marks the payout paid. Nobody forwards a receipt. If Telegram does not deliver the wallet bot’s message, an admin can `/credit @user 0.25` (or `/credit @user 50 #biggame`) after checking the vault. A forwarded confirmation still counts, but it is not part of a normal round.
 2. **Confirm the real @cctip_bot message format.** The tip parser (`src/tipParser.ts`) is isolated and unit tested, but its patterns are **guesses**. Before launch, send a real tip to the vault, copy @cctip_bot's exact confirmation text into `tests/tipParser.test.ts`, and adjust `CONFIRMATION_PATTERNS` until it passes. Also check whether the confirmation keeps a `#biggame` note. If it doesn't, the bot falls back to matching the sponsor's own `/tip ... #biggame` command (see Big Game below).
 3. **Legal.** Paid-entry prize contests are regulated differently by country and state. The bot posts "18+ only, void where prohibited, skill contest" and the Big Game says "Free to play. No purchase necessary.", but that isn't legal advice. Check the rules where your players are.
 
@@ -95,19 +90,19 @@ fly scale count 1
 ## How it plays
 
 ### Paid rounds
-- Players tip `ENTRY_PRICE` (default **0.25 USDC = 1 entry**) to the vault, then forward the confirmation. Tips add to the player's credit, and every 0.25 USDC is one entry. Extra entries and partial credit carry over.
+- Players paste one line, `ENTRY_PRICE` (default **0.25 USDC = 1 entry**) to the vault. `/pot` has a button that copies it. The wallet confirmation in the group is the buy-in. Every 0.25 USDC is one entry. Extra entries and partial credit carry over.
 - **One entry per player per round.** Each round charges every player who has at least one entry. Playing more than once in the same round gives no advantage, so extra entries are used in later rounds.
 - **Pot = entrants × price − house cut.** `/pot` shows the pot and entrants. A round starts only when the pot reaches `MIN_POT`, through `/startround` or auto start.
 - N questions with inline A/B/C/D buttons and a timer each. Only entrants can answer, one answer per question, and the first tap counts.
 - **Score = correct answers. Tiebreak = lowest total answer time.** An unanswered question counts as the full timer. An exact tie to the millisecond **splits the pot evenly**. **No randomness ever decides a winner.** Randomness only shuffles which questions appear and their order.
-- After the round the bot posts the leaderboard, the winner, and a copyable line such as `/tip 2.25 USDC @winner`. **Autopay** means an admin sends that line from the vault account through @cctip_bot. Forward the confirmation (same path as an entry tip) and the matching payout is marked paid. `/markpaid <roundId>` is still there if the confirmation cannot be forwarded. The bot never sends the tip itself.
+- After the round the bot posts the leaderboard and the winner with the amount. **The vault account pays that winner in the group.** The wallet bot’s confirmation in the group marks the payout paid. The winner does not paste a line, and nobody forwards a receipt. `/markpaid <roundId>` remains an admin fallback. The bot never sends the tip itself.
 - Buy-in rounds use **general trivia**, or one **alternate topic** an admin sets with `/settopic` (a category in the question bank).
-- If nobody gets a single answer right, there's no winner, and refund lines are posted instead.
-- `/cancelround` stops a running round and posts a refund `/tip` line for each entrant.
+- If nobody gets a single answer right, there's no winner. The vault refunds each entrant in the group, and the wallet confirmation marks the refund paid.
+- `/cancelround` stops a running round and refunds each entrant in the group the same way.
 
 ### Big Game (sponsored freeroll)
 - **Free to play. No purchase necessary.** Anyone in the group can join with the **Join free** button.
-- Anyone can fund the prize pool by tipping the vault with the tag: `/tip 25 USDC @YourVault #biggame`, then forwarding the confirmation. A tip counts as a sponsorship if the confirmation contains `#biggame`, **or** if the sender's own `/tip … @vault #biggame` command (same amount, within 15 minutes) was seen in the group.
+- Anyone can fund the prize pool by tipping the vault with the tag: `/tip 25 USDC @YourVault #biggame`. The wallet confirmation in the group records it. A tip counts as a sponsorship if the confirmation contains `#biggame`, **or** if the sender's own `/tip … @vault #biggame` command (same amount, within 15 minutes) was seen in the group.
 - Sponsor tips are **donations to the pool only**. They never buy entries, extra answers or any advantage. Sponsors join free like everyone else. In code, the join lobby (`src/bigGame.ts`) has no access to balances or tips at all.
 - **Funders choose the topic.** Add it after the tag: `/tip 50 USDC @YourVault #biggame Science`. Every funder's topic is combined. If nobody names one, the Big Game is general trivia. A topic that is not in the bank is ignored.
 - When the pool reaches `BIG_GAME_MIN` (default 50 USDC), the bot posts and **pins** an announcement with a live countdown (default 10 min, updated every 30s) and a Join button. When the countdown ends, joining closes and the game starts.
@@ -121,8 +116,8 @@ fly scale count 1
 | Command | Does |
 |---|---|
 | `/startround` | Start a paid round (pot must meet the minimum) |
-| `/cancelround` | Cancel the running paid round; posts refund `/tip` lines |
-| `/markpaid <roundId>` | Mark a round's pending payouts/refunds as paid |
+| `/cancelround` | Cancel the running paid round; refunds entrants in the group |
+| `/markpaid <roundId>` | Admin fallback when a wallet confirmation was not seen |
 | `/pending` | List all unpaid payout lines |
 | `/setprice 0.25` | Entry price |
 | `/setmin 1.00` | Minimum pot |

@@ -124,10 +124,13 @@ describe('sponsor topics on tips', () => {
 });
 
 describe('payout copy', () => {
-  it('posts the same /tip line and tells the vault to forward the confirmation', () => {
+  it('says the winner is paid in the group and does not ask anyone to copy or forward a tip', () => {
     const text = payoutBlock(3, [{ username: 'ann', amountMicro: 2_250_000, place: 1 }], 'USDC', 'prize');
-    expect(text).toContain('<code>/tip 2.25 USDC @ann</code>');
-    expect(text).toContain('/markpaid 3');
-    expect(text.toLowerCase()).toContain('confirmation');
+    expect(text).toContain('Paid in the group');
+    expect(text).toContain('@ann');
+    expect(text).toContain('2.25 USDC');
+    expect(text.toLowerCase()).not.toContain('forward');
+    expect(text).not.toContain('/markpaid');
+    expect(text).not.toContain('/tip');
   });
 });
