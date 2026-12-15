@@ -43,10 +43,12 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
     `  <code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(c.token)} @${esc(vault)}</code>`,
     '• Then forward the @cctip_bot confirmation to me (here or in a DM) so I can credit you. One entry is used per round; extra entries carry over.',
     `• Pot = all entries${s.cutBps > 0 ? ` minus a ${bpsToPercent(s.cutBps)}% house cut` : ' (no house cut)'}. A round starts once the pot reaches ${money(s.minPotMicro, c.token)}.`,
+    '• Buy-in rounds use general trivia, or one alternate topic an admin sets with /settopic.',
     '',
     '<b>Big Game (sponsored freeroll)</b>',
     `• <b>${FREE_TO_PLAY}</b> Anyone in the group can join with the Join button.`,
     `• Anyone can sponsor the prize pool by tipping the vault with <code>${esc(c.bigGameTag)}</code> in the tip. When the pool reaches ${money(s.bigMinMicro, c.token)}, a game is announced with a ${Math.round(s.bigCountdownMs / 60000)}-minute countdown.`,
+    '• Funders choose the topic by adding it to that tip, for example <code>#biggame Science</code>. Topics from every funder are combined. If nobody names one, the game is general trivia.',
     '• Sponsor tips are donations to the prize pool only. They never buy entries, extra answers, or any advantage. Sponsors play free like everyone else.',
     `• Prizes: ${splitsText(s.bigSplitsBps)}.`,
     '',
@@ -54,7 +56,7 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
     `• ${s.questionsPerRound} multiple-choice questions, ${Math.round(s.questionMs / 1000)} seconds each. Only players in the game can answer, one answer per question, first tap counts.`,
     '• Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
     '• If players are still tied to the millisecond, the prize is split evenly. You need at least one correct answer to win a prize.',
-    '• Prizes are paid manually by the admin from the vault via @cctip_bot. Telegram username required.',
+    '• The winner is paid from the vault account. The bot posts a /tip line; send it through @cctip_bot, then forward the confirmation and the payout is marked paid. The bot has no wallet. Telegram username required.',
   ].join('\n');
 }
 
@@ -76,18 +78,23 @@ export function bigAnnouncementText(opts: {
   joined: number;
   splitsBps: number[];
   questions: number;
+  topic?: string;
 }): string {
-  return [
+  const lines = [
     '<b>🚨 BIG GAME INCOMING 🚨</b>',
     '',
     `<b>Prize pool: ${money(opts.poolMicro, opts.token)}</b> (${splitsText(opts.splitsBps)})`,
+  ];
+  if (opts.topic) lines.push(`Topic: <b>${esc(opts.topic)}</b>`);
+  lines.push(
     `<b>${FREE_TO_PLAY}</b> Tap Join to play. Anyone in the group can join.`,
     '',
     `⏳ Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
     `👥 Joined: ${opts.joined}`,
     `${opts.questions} questions. Score by correct answers, ties by speed. Skill contest, 18+ only, void where prohibited.`,
     `<i>Big Game #${opts.roundId}. The pool was donated by sponsors; sponsors get no advantage.</i>`,
-  ].join('\n');
+  );
+  return lines.join('\n');
 }
 
 export function leaderboardText(title: string, standings: Standing[], totalQ: number, limit = 10): string {
@@ -102,7 +109,7 @@ export function leaderboardText(title: string, standings: Standing[], totalQ: nu
 
 export function payoutBlock(roundId: number, awards: Award[], token: string, kind: 'prize' | 'refund'): string {
   if (!awards.length) return '';
-  const header = kind === 'prize' ? `<b>💸 Admin payout for round #${roundId}</b> (send from the vault account):` : `<b>↩️ Refunds for round #${roundId}</b> (send from the vault account):`;
+  const header = kind === 'prize' ? `<b>💸 Autopay for round #${roundId}</b> (send from the vault account):` : `<b>↩️ Refunds for round #${roundId}</b> (send from the vault account):`;
   const lines = awards.map((a) => `<code>${esc(tipLine(a.username, a.amountMicro, token))}</code>`);
-  return [header, ...lines, `Then run <code>/markpaid ${roundId}</code>.`].join('\n');
+  return [header, ...lines, `Forward the @cctip_bot confirmation to mark it paid, or run <code>/markpaid ${roundId}</code>.`].join('\n');
 }

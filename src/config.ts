@@ -14,6 +14,8 @@ export interface Settings {
   bigMinMicro: number;
   bigCountdownMs: number;
   bigSplitsBps: number[];
+  /** `general` for the whole bank, or one category key for buy-in rounds. */
+  paidTopic: string;
 }
 
 export interface Config {
@@ -86,6 +88,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
       bigMinMicro: amount(env, 'BIG_GAME_MIN', DEFAULT_BIG_MIN),
       bigCountdownMs: int(env, 'BIG_GAME_COUNTDOWN_MINUTES', 10, 1, 120) * 60_000,
       bigSplitsBps: splits,
+      paidTopic: (env.PAID_TOPIC?.trim() || 'general').toLowerCase() || 'general',
     },
   };
 }

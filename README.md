@@ -4,7 +4,7 @@ A Telegram skill-trivia bot for groups. Players pay entry with Cwallet tips thro
 
 Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
-> **The bot never moves money.** It has no wallet keys and no payment API. It only reads tip confirmations, keeps a ledger in SQLite, and posts ready-to-copy `/tip` lines that an admin sends by hand from the vault account.
+> **The bot never moves money.** It has no wallet keys and no payment API. It only reads tip confirmations, keeps a ledger in SQLite, and posts ready-to-copy `/tip` lines. An admin sends each line from the vault account. Forwarding that confirmation marks the matching payout paid.
 
 ---
 
@@ -48,6 +48,7 @@ Never commit `.env`.
 | `HOUSE_CUT_PERCENT` | `0` | Taken from the gross pot (0-50) |
 | `AUTO_START` | `true` | Start 30s after the pot reaches the minimum |
 | `QUESTIONS_PER_ROUND` | `10` | Questions per game |
+| `PAID_TOPIC` | `general` | Buy-in topic: `general`, or one category such as `Science` |
 | `QUESTION_SECONDS` | `15` | Timer per question |
 | `PAYOUT_DECIMALS` | `2` | Payout lines are floored to this; dust stays in the vault |
 | `BIG_GAME_TAG` | `#biggame` | Tag that marks a sponsor tip |
@@ -99,7 +100,8 @@ fly scale count 1
 - **Pot = entrants × price − house cut.** `/pot` shows the pot and entrants. A round starts only when the pot reaches `MIN_POT`, through `/startround` or auto start.
 - N questions with inline A/B/C/D buttons and a timer each. Only entrants can answer, one answer per question, and the first tap counts.
 - **Score = correct answers. Tiebreak = lowest total answer time.** An unanswered question counts as the full timer. An exact tie to the millisecond **splits the pot evenly**. **No randomness ever decides a winner.** Randomness only shuffles which questions appear and their order.
-- After the round the bot posts the leaderboard, the winner, and a copyable line such as `/tip 2.25 USDC @winner`. The payout stays **pending** until an admin runs `/markpaid <roundId>`.
+- After the round the bot posts the leaderboard, the winner, and a copyable line such as `/tip 2.25 USDC @winner`. **Autopay** means an admin sends that line from the vault account through @cctip_bot. Forward the confirmation (same path as an entry tip) and the matching payout is marked paid. `/markpaid <roundId>` is still there if the confirmation cannot be forwarded. The bot never sends the tip itself.
+- Buy-in rounds use **general trivia**, or one **alternate topic** an admin sets with `/settopic` (a category in the question bank).
 - If nobody gets a single answer right, there's no winner, and refund lines are posted instead.
 - `/cancelround` stops a running round and posts a refund `/tip` line for each entrant.
 
@@ -107,12 +109,13 @@ fly scale count 1
 - **Free to play. No purchase necessary.** Anyone in the group can join with the **Join free** button.
 - Anyone can fund the prize pool by tipping the vault with the tag: `/tip 25 USDC @YourVault #biggame`, then forwarding the confirmation. A tip counts as a sponsorship if the confirmation contains `#biggame`, **or** if the sender's own `/tip … @vault #biggame` command (same amount, within 15 minutes) was seen in the group.
 - Sponsor tips are **donations to the pool only**. They never buy entries, extra answers or any advantage. Sponsors join free like everyone else. In code, the join lobby (`src/bigGame.ts`) has no access to balances or tips at all.
+- **Funders choose the topic.** Add it after the tag: `/tip 50 USDC @YourVault #biggame Science`. Every funder's topic is combined. If nobody names one, the Big Game is general trivia. A topic that is not in the bank is ignored.
 - When the pool reaches `BIG_GAME_MIN` (default 50 USDC), the bot posts and **pins** an announcement with a live countdown (default 10 min, updated every 30s) and a Join button. When the countdown ends, joining closes and the game starts.
 - Scoring is the same as paid rounds. Prizes use `BIG_GAME_SPLITS` (default 100% to 1st). Tied players share the combined percentages of the places they hold, evenly. Players need at least one correct answer to win. Unused places and rounding dust go back to the pool for the next Big Game.
 - If nobody joins, or nobody answers correctly, the pool carries over. `/cancelbig` cancels and keeps the pool.
 
 ### Commands
-**Everyone:** `/rules` `/pot` `/balance` `/bigpool` `/chatid` `/help`
+**Everyone:** `/rules` `/pot` `/balance` `/bigpool` `/topics` `/chatid` `/help`
 
 **Admins (`ADMIN_IDS`):**
 | Command | Does |
@@ -124,6 +127,7 @@ fly scale count 1
 | `/setprice 0.25` | Entry price |
 | `/setmin 1.00` | Minimum pot |
 | `/setcut 5` | House cut percent (0-50) |
+| `/settopic Science` | Paid-round topic (`general` or one category) |
 | `/setbigmin 50` | Big Game pool threshold |
 | `/setcountdown 10` | Big Game countdown in minutes |
 | `/setbigsplit 60 30 10` | Big Game top-3 split (descending, totals 100) |
@@ -146,6 +150,8 @@ src/
   db.ts           SQLite schema and queries
   config.ts       env loading and defaults
   questions.ts    question bank loading and shuffling
+  topics.ts       general trivia vs an alternate topic, and funder topics
+  autopay.ts      match a vault /tip to a pending prize or refund
   texts.ts        all user-facing copy (/rules, announcements, payout lines)
   money.ts        integer micro-USDC helpers
 data/questions.json   50 general-knowledge questions

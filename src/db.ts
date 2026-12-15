@@ -26,6 +26,18 @@ CREATE TABLE IF NOT EXISTS pending_tags (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   sender TEXT NOT NULL,
   amount_micro INTEGER NOT NULL,
+  topic TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS funder_topics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  round_id INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payout_confirms (
+  dedupe_key TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS pool_ledger (
@@ -98,6 +110,8 @@ export class Store {
     const db = new Database(file);
     db.pragma('journal_mode = WAL');
     db.exec(SCHEMA);
+    const tagCols = db.prepare('PRAGMA table_info(pending_tags)').all() as { name: string }[];
+    if (!tagCols.some((c) => c.name === 'topic')) db.exec('ALTER TABLE pending_tags ADD COLUMN topic TEXT');
     return new Store(db);
   }
 
@@ -128,6 +142,7 @@ export class Store {
       bigMinMicro: n('bigMinMicro', defaults.bigMinMicro),
       bigCountdownMs: n('bigCountdownMs', defaults.bigCountdownMs),
       bigSplitsBps: splits ? (JSON.parse(splits) as number[]) : defaults.bigSplitsBps,
+      paidTopic: this.getSetting('paidTopic') ?? defaults.paidTopic,
     };
   }
 
@@ -168,18 +183,18 @@ export class Store {
       .run(t.dedupeKey, t.sender, t.amountMicro, t.kind, t.source, Date.now());
     return r.changes === 1;
   }
-  addPendingTag(sender: string, amountMicro: number, now = Date.now()): void {
-    this.db.prepare('INSERT INTO pending_tags(sender,amount_micro,created_at) VALUES(?,?,?)').run(sender.toLowerCase(), amountMicro, now);
+  addPendingTag(sender: string, amountMicro: number, now = Date.now(), topic: string | null = null): void {
+    this.db.prepare('INSERT INTO pending_tags(sender,amount_micro,topic,created_at) VALUES(?,?,?,?)').run(sender.toLowerCase(), amountMicro, topic, now);
   }
   /** Consume the oldest matching #biggame intent from this sender within the window. */
-  consumePendingTag(sender: string, amountMicro: number, windowMs: number, now = Date.now()): boolean {
+  takePendingTag(sender: string, amountMicro: number, windowMs: number, now = Date.now()): { found: boolean; topic: string | null } {
     this.db.prepare('DELETE FROM pending_tags WHERE created_at < ?').run(now - windowMs);
     const r = this.db
-      .prepare('SELECT id FROM pending_tags WHERE sender=? AND amount_micro=? ORDER BY created_at LIMIT 1')
-      .get(sender.toLowerCase(), amountMicro) as { id: number } | undefined;
-    if (!r) return false;
+      .prepare('SELECT id, topic FROM pending_tags WHERE sender=? AND amount_micro=? ORDER BY created_at LIMIT 1')
+      .get(sender.toLowerCase(), amountMicro) as { id: number; topic: string | null } | undefined;
+    if (!r) return { found: false, topic: null };
     this.db.prepare('DELETE FROM pending_tags WHERE id=?').run(r.id);
-    return true;
+    return { found: true, topic: r.topic };
   }
 
   // sponsor pool
@@ -193,6 +208,26 @@ export class Store {
   poolNetForRound(roundId: number): number {
     const r = this.db.prepare('SELECT COALESCE(SUM(amount_micro),0) AS s FROM pool_ledger WHERE round_id=?').get(roundId) as { s: number };
     return r.s;
+  }
+
+  // topics named by Big Game funders and not yet used by a round
+  addFunderTopic(sender: string, topic: string): void {
+    this.db.prepare('INSERT INTO funder_topics(sender,topic,created_at) VALUES(?,?,?)').run(sender.toLowerCase(), topic.toLowerCase(), Date.now());
+  }
+  openFunderTopics(): Array<{ id: number; sender: string; topic: string }> {
+    return this.db.prepare('SELECT id, sender, topic FROM funder_topics WHERE round_id IS NULL ORDER BY id').all() as Array<{
+      id: number;
+      sender: string;
+      topic: string;
+    }>;
+  }
+  claimFunderTopics(roundId: number): string[] {
+    const topics = this.openFunderTopics().map((t) => t.topic);
+    if (topics.length) this.db.prepare('UPDATE funder_topics SET round_id=? WHERE round_id IS NULL').run(roundId);
+    return topics;
+  }
+  releaseFunderTopics(roundId: number): void {
+    this.db.prepare('UPDATE funder_topics SET round_id=NULL WHERE round_id=?').run(roundId);
   }
 
   // rounds
@@ -243,7 +278,15 @@ export class Store {
   markPaid(roundId: number): number {
     return this.db.prepare("UPDATE payouts SET status='paid', paid_at=? WHERE round_id=? AND status='pending'").run(Date.now(), roundId).changes;
   }
+  markPayoutPaid(id: number): boolean {
+    return this.db.prepare("UPDATE payouts SET status='paid', paid_at=? WHERE id=? AND status='pending'").run(Date.now(), id).changes === 1;
+  }
   pendingPayouts(): PayoutRow[] {
     return this.db.prepare("SELECT * FROM payouts WHERE status='pending' ORDER BY round_id, id").all() as PayoutRow[];
+  }
+  /** True the first time this vault-payout confirmation is seen. */
+  recordPayoutConfirm(dedupeKey: string): boolean {
+    const r = this.db.prepare('INSERT OR IGNORE INTO payout_confirms(dedupe_key,created_at) VALUES(?,?)').run(dedupeKey, Date.now());
+    return r.changes === 1;
   }
 }

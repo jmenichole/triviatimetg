@@ -5,6 +5,7 @@
 import { Config, Settings } from './config';
 import { Store } from './db';
 import { entriesFor } from './pot';
+import { normalizeTopic } from './topics';
 import { ParsedTip } from './tipParser';
 
 export const TAG_MATCH_WINDOW_MS = 15 * 60_000;
@@ -12,7 +13,7 @@ export const TAG_MATCH_WINDOW_MS = 15 * 60_000;
 export type TipOutcome =
   | { status: 'duplicate' }
   | { status: 'entry'; sender: string; amountMicro: number; balanceMicro: number; entries: number }
-  | { status: 'sponsor'; sender: string; amountMicro: number; poolMicro: number; poolReady: boolean };
+  | { status: 'sponsor'; sender: string; amountMicro: number; poolMicro: number; poolReady: boolean; topic: string | null; ignoredTopic: string | null };
 
 export function applyTip(
   store: Store,
@@ -21,20 +22,30 @@ export function applyTip(
   dedupeKey: string,
   source: 'direct' | 'forward' | 'admin',
   now = Date.now(),
+  validTopics?: ReadonlySet<string>,
 ): TipOutcome {
   return store.tx(() => {
     // Sponsor if the confirmation itself carries the tag, or the sender's own /tip command did.
-    const sponsor = tip.tagged || store.consumePendingTag(tip.sender, tip.amountMicro, TAG_MATCH_WINDOW_MS, now);
+    const taken = store.takePendingTag(tip.sender, tip.amountMicro, TAG_MATCH_WINDOW_MS, now);
+    const sponsor = tip.tagged || taken.found;
     const fresh = store.recordTip({ dedupeKey, sender: tip.sender, amountMicro: tip.amountMicro, kind: sponsor ? 'sponsor' : 'entry', source });
     if (!fresh) {
       // Put the tag back if we consumed one for a duplicate.
-      if (sponsor && !tip.tagged) store.addPendingTag(tip.sender, tip.amountMicro, now);
+      if (taken.found && !tip.tagged) store.addPendingTag(tip.sender, tip.amountMicro, now, taken.topic);
       return { status: 'duplicate' } as const;
     }
     if (sponsor) {
       store.poolAdd(tip.amountMicro, `sponsor:@${tip.sender}`);
+      const requested = normalizeTopic(tip.topic || taken.topic);
+      let topic: string | null = null;
+      let ignoredTopic: string | null = null;
+      if (requested && requested !== 'general') {
+        if (!validTopics || validTopics.has(requested)) topic = requested;
+        else ignoredTopic = requested;
+      }
+      if (topic) store.addFunderTopic(tip.sender, topic);
       const poolMicro = store.poolBalance();
-      return { status: 'sponsor', sender: tip.sender, amountMicro: tip.amountMicro, poolMicro, poolReady: poolMicro >= settings.bigMinMicro } as const;
+      return { status: 'sponsor', sender: tip.sender, amountMicro: tip.amountMicro, poolMicro, poolReady: poolMicro >= settings.bigMinMicro, topic, ignoredTopic } as const;
     }
     const balanceMicro = store.addBalance(tip.sender, tip.amountMicro);
     return {

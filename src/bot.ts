@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
 import { Bot, Context, InlineKeyboard } from 'grammy';
+import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
 import { Config, Settings } from './config';
 import { Store } from './db';
@@ -9,8 +10,9 @@ import { formatAmount, parseAmount, percentToBps } from './money';
 import { allocatePrizes, computePot, entriesFor, paidRoundReady, parseSplits } from './pot';
 import { pickRound, Question } from './questions';
 import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText } from './texts';
+import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
 import { applyTip } from './tipLedger';
-import { parseTipCommand, parseTipConfirmation, tipDedupeKey } from './tipParser';
+import { ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
 
 const AUTO_START_DELAY_MS = 30_000;
 const COUNTDOWN_TICK_MS = 30_000;
@@ -20,6 +22,7 @@ interface BigLobbyState {
   messageId: number;
   endsAt: number;
   poolMicro: number;
+  topic: TopicPick;
   lobby: BigGameLobby;
   tick: NodeJS.Timeout;
   end: NodeJS.Timeout;
@@ -88,8 +91,8 @@ export class TriviaBot {
         [
           '<b>🎯 Trivia Time</b>',
           'Skill trivia for this group. /rules for how it works.',
-          '/pot: pot and entrants · /balance: your entries · /bigpool: Big Game pool',
-          'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
+          '/pot: pot and entrants · /balance: your entries · /bigpool: Big Game pool · /topics: question topics',
+          'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /settopic /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
         ].join('\n'),
         { parse_mode: 'HTML' },
       ),
@@ -113,6 +116,8 @@ export class TriviaBot {
         parse_mode: 'HTML',
       });
     });
+
+    b.command('topics', (ctx) => ctx.reply(this.topicsText(), { parse_mode: 'HTML' }));
 
     b.command('bigpool', (ctx) => {
       const s = this.s;
@@ -213,6 +218,13 @@ export class TriviaBot {
       return ctx.reply(`Big Game countdown set to ${m} minute${m === 1 ? '' : 's'}.`);
     });
 
+    admin('settopic', (ctx, args) => {
+      const pick = paidTopicBank(this.bank, args);
+      if (!pick) return ctx.reply(`Unknown topic. Use general, or one of: ${this.topicNames()}.`);
+      this.store.setSetting('paidTopic', pick.key);
+      return ctx.reply(pick.key === 'general' ? 'Paid rounds use general trivia.' : `Paid rounds use ${pick.label} (${pick.questions.length} in the bank).`);
+    });
+
     admin('setbigsplit', (ctx, args) => {
       const v = parseSplits(args);
       if (!v) return ctx.reply('Usage: /setbigsplit 60 30 10   (1-3 descending percents totalling 100)');
@@ -227,7 +239,11 @@ export class TriviaBot {
       if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for a sponsor tip)`);
       const tagged = m[3].toLowerCase().includes(this.config.bigGameTag.toLowerCase());
       const key = `admin:${ctx.message?.message_id}:${ctx.chat?.id}`;
-      await this.handleTip({ sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged }, key, 'admin');
+      await this.handleTip(
+        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTag) },
+        key,
+        'admin',
+      );
     });
 
     // ---- buttons ----
@@ -256,31 +272,73 @@ export class TriviaBot {
       // 1) A player's own "/tip ... @vault #biggame" command: remember the sponsor intent.
       if (this.inGroup(ctx) && ctx.from && !ctx.from.is_bot && ctx.from.username) {
         const cmd = parseTipCommand(text, parseOpts);
-        if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro);
+        if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), cmd.topic);
       }
 
       // 2) A forwarded @cctip_bot confirmation. Telegram sets forward_origin; it cannot be faked by the forwarder.
       const origin = msg.forward_origin;
       if (origin?.type === 'user' && origin.sender_user.is_bot && origin.sender_user.username?.toLowerCase() === this.config.cctipUsername) {
+        const key = tipDedupeKey(origin.date, text);
+        if (await this.settlePayout(text, key, ctx)) return;
         const parsed = parseTipConfirmation(text, parseOpts);
         if (!parsed) return ctx.reply("I couldn't read that as a tip to the vault. An admin can credit it manually.");
-        await this.handleTip(parsed, tipDedupeKey(origin.date, text), 'forward', ctx);
+        await this.handleTip(parsed, key, 'forward', ctx);
         return;
       }
 
       // 3) Direct confirmation from @cctip_bot. Telegram normally does NOT deliver other bots' messages
       //    to bots, so this path is kept only in case that ever changes or a relay is used.
       if (this.inGroup(ctx) && ctx.from?.is_bot && ctx.from.username?.toLowerCase() === this.config.cctipUsername && !origin) {
+        const key = tipDedupeKey(msg.date, text);
+        if (await this.settlePayout(text, key, ctx)) return;
         const parsed = parseTipConfirmation(text, parseOpts);
-        if (parsed) await this.handleTip(parsed, tipDedupeKey(msg.date, text), 'direct');
+        if (parsed) await this.handleTip(parsed, key, 'direct');
       }
     });
 
     b.catch((err) => console.error('bot error', err.error));
   }
 
-  async handleTip(parsed: Parameters<typeof applyTip>[2], key: string, source: 'direct' | 'forward' | 'admin', ctx?: Context): Promise<void> {
-    const out = applyTip(this.store, this.s, parsed, key, source);
+  private validTopics(): Set<string> {
+    return new Set(listTopics(this.bank).map((t) => t.key));
+  }
+
+  private topicNames(): string {
+    const names = listTopics(this.bank).map((t) => t.label);
+    return names.length ? names.join(', ') : 'none in the bank';
+  }
+
+  private topicsText(): string {
+    const paid = paidTopicBank(this.bank, this.s.paidTopic) ?? { label: 'General trivia', questions: this.bank };
+    const next = funderTopicBank(this.bank, this.store.openFunderTopics().map((t) => t.topic));
+    const lines = listTopics(this.bank).map((t) => `• ${esc(t.label)} (${t.count})`);
+    return [
+      '<b>Topics</b>',
+      `Paid rounds: <b>${esc(paid.label)}</b> (general trivia, or one alternate topic).`,
+      `Next Big Game: <b>${esc(next.label)}</b>. Funders choose by adding a topic to the sponsor tip.`,
+      `Example: <code>/tip 50 ${esc(this.config.token)} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)} Science</code>`,
+      lines.length ? lines.join('\n') : 'No alternate topics in the bank yet.',
+    ].join('\n');
+  }
+
+  /** True when the message is a vault payout confirmation (matched or not). */
+  private async settlePayout(text: string, dedupeKey: string, ctx?: Context): Promise<boolean> {
+    const payout = parseVaultPayout(text, { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTag });
+    if (!payout) return false;
+    const settled = applyVaultPayout(this.store, this.config.vaultUsername, payout, dedupeKey);
+    if (!settled) {
+      if (ctx) await ctx.reply('That vault tip was already counted, or it does not match a pending payout.');
+      return true;
+    }
+    const note = `✅ Autopaid ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} for round #${settled.roundId}.`;
+    if (ctx && !this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
+    if (this.config.groupChatId !== null) await this.say(note);
+    else if (ctx && this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
+    return true;
+  }
+
+  async handleTip(parsed: ParsedTip, key: string, source: 'direct' | 'forward' | 'admin', ctx?: Context): Promise<void> {
+    const out = applyTip(this.store, this.s, parsed, key, source, Date.now(), this.validTopics());
     // Outside the group (e.g. a DM forward) answer the sender directly; group gets the public notice.
     const reply = (t: string) => (ctx && !this.inGroup(ctx) ? ctx.reply(t, { parse_mode: 'HTML' }) : Promise.resolve());
     if (out.status === 'duplicate') {
@@ -294,7 +352,12 @@ export class TriviaBot {
       this.scheduleAutoStart();
     } else {
       const s = this.s;
-      const t = `🏆 ${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.`;
+      const topicNote = out.topic
+        ? ` Topic: ${esc(funderTopicBank(this.bank, [out.topic]).label)}.`
+        : out.ignoredTopic
+          ? ` "${esc(out.ignoredTopic)}" is not a topic, so it was not added.`
+          : '';
+      const t = `🏆 ${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.${topicNote}`;
       await reply(t);
       if (this.config.groupChatId !== null) await this.say(t);
       this.maybeTriggerBig();
@@ -329,7 +392,8 @@ export class TriviaBot {
       const p = computePot(entrants.length, s.entryPriceMicro, s.cutBps);
       return `Pot is ${formatAmount(p.potMicro)} ${this.config.token}; it needs ${formatAmount(s.minPotMicro)} to start.`;
     }
-    const questions = pickRound(this.bank, s.questionsPerRound);
+    const topic = paidTopicBank(this.bank, s.paidTopic) ?? { key: 'general', label: 'General trivia', questions: this.bank };
+    const questions = pickRound(topic.questions, s.questionsPerRound);
     const pot = computePot(entrants.length, s.entryPriceMicro, s.cutBps);
     const roundId = this.store.tx(() => {
       const id = this.store.createRound({ kind: 'paid', status: 'running', entryPriceMicro: s.entryPriceMicro, cutBps: s.cutBps, grossMicro: pot.grossMicro, potMicro: pot.potMicro });
@@ -346,7 +410,7 @@ export class TriviaBot {
     const game = new TriviaGame(this.bot.api, this.chatId, roundId, `Round #${roundId}`, entrants.map((e) => e.username), questions, s.questionMs);
     this.game = game;
     this.say(
-      `<b>🎯 Round #${roundId} starting!</b>\nPot: ${money(pot.potMicro, this.config.token)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Only entrants can answer.`,
+      `<b>🎯 Round #${roundId} starting!</b>\nPot: ${money(pot.potMicro, this.config.token)} · Topic: ${esc(topic.label)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Only entrants can answer.`,
     )
       .then(() => game.run())
       .then((res) => this.finishPaid(roundId, pot.potMicro, res))
@@ -387,7 +451,7 @@ export class TriviaBot {
       const winners = alloc.awards.map((a) => at(a.username)).join(', ');
       const tie = alloc.awards.length > 1 ? ` (exact tie, pot split ${alloc.awards.length} ways)` : '';
       await this.say(
-        `🏆 Winner${alloc.awards.length > 1 ? 's' : ''}: ${winners}${tie}. Payout pending.\n\n${payoutBlock(roundId, alloc.awards, this.config.token, 'prize')}` +
+        `🏆 Winner${alloc.awards.length > 1 ? 's' : ''}: ${winners}${tie}.\n\n${payoutBlock(roundId, alloc.awards, this.config.token, 'prize')}` +
           (alloc.remainderMicro > 0 ? `\n<i>Unallocated rounding: ${money(alloc.remainderMicro, this.config.token)} stays in the vault.</i>` : ''),
       );
     } finally {
@@ -426,23 +490,33 @@ export class TriviaBot {
 
   private async openBigLobby(poolMicro: number): Promise<void> {
     const s = this.s;
-    const roundId = this.store.tx(() => {
+    const { roundId, topic } = this.store.tx(() => {
       const id = this.store.createRound({ kind: 'big', status: 'lobby', potMicro: poolMicro, grossMicro: poolMicro });
       this.store.poolAdd(-poolMicro, 'reserve', id); // reserve the pool for this game
-      return id;
+      const names = this.store.claimFunderTopics(id);
+      return { roundId: id, topic: funderTopicBank(this.bank, names) };
     });
     const endsAt = Date.now() + s.bigCountdownMs;
     const lobby = new BigGameLobby();
     const kb = new InlineKeyboard().text('🎮 Join free', `j:${roundId}`);
     const render = () =>
-      bigAnnouncementText({ roundId, poolMicro, token: this.config.token, msLeft: endsAt - Date.now(), joined: lobby.count(), splitsBps: s.bigSplitsBps, questions: s.questionsPerRound });
+      bigAnnouncementText({
+        roundId,
+        poolMicro,
+        token: this.config.token,
+        msLeft: endsAt - Date.now(),
+        joined: lobby.count(),
+        splitsBps: s.bigSplitsBps,
+        questions: Math.min(s.questionsPerRound, topic.questions.length),
+        topic: topic.label,
+      });
     const msg = await this.say(render(), { reply_markup: kb });
     await this.bot.api.pinChatMessage(this.chatId, msg.message_id, { disable_notification: false }).catch(() => undefined);
     const tick = setInterval(() => {
       this.bot.api.editMessageText(this.chatId, msg.message_id, render(), { parse_mode: 'HTML', reply_markup: kb }).catch(() => undefined);
     }, COUNTDOWN_TICK_MS);
     const end = setTimeout(() => this.endBigLobby(false).catch((e) => console.error(e)), s.bigCountdownMs);
-    this.big = { roundId, messageId: msg.message_id, endsAt, poolMicro, lobby, tick, end };
+    this.big = { roundId, messageId: msg.message_id, endsAt, poolMicro, topic, lobby, tick, end };
   }
 
   private async endBigLobby(cancelled: boolean): Promise<void> {
@@ -458,6 +532,7 @@ export class TriviaBot {
     const releasePool = (status: string) =>
       this.store.tx(() => {
         this.store.poolAdd(st.poolMicro, 'release', st.roundId);
+        this.store.releaseFunderTopics(st.roundId);
         this.store.setRoundStatus(st.roundId, status, true);
       });
 
@@ -473,9 +548,10 @@ export class TriviaBot {
       this.store.setRoundStatus(st.roundId, 'running');
     });
     const players = st.lobby.usernames();
-    const game = new TriviaGame(this.bot.api, this.chatId, st.roundId, `Big Game #${st.roundId}`, players, pickRound(this.bank, s.questionsPerRound), s.questionMs);
+    const questions = pickRound(st.topic.questions, s.questionsPerRound);
+    const game = new TriviaGame(this.bot.api, this.chatId, st.roundId, `Big Game #${st.roundId}`, players, questions, s.questionMs);
     this.game = game;
-    await this.say(`<b>🚨 Big Game #${st.roundId} is LIVE!</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. ${FREE_TO_PLAY}`);
+    await this.say(`<b>🚨 Big Game #${st.roundId} is LIVE!</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`);
     let res: GameResult;
     try {
       res = await game.run();
@@ -518,6 +594,7 @@ export class TriviaBot {
       { command: 'pot', description: 'Current pot and entrants' },
       { command: 'balance', description: 'Your entries' },
       { command: 'bigpool', description: 'Big Game sponsor pool' },
+      { command: 'topics', description: 'Question topics' },
       { command: 'chatid', description: 'Show this chat ID' },
     ]);
     const notes = this.recover();
