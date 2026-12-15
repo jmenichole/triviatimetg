@@ -39,14 +39,16 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
     '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.',
     '',
     '<b>Paid rounds</b>',
-    `• Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Tip the vault in this group through @cctip_bot:`,
+    `• Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Paste one line in this group:`,
     `  <code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(c.token)} @${esc(vault)}</code>`,
-    '• Then forward the @cctip_bot confirmation to me (here or in a DM) so I can credit you. One entry is used per round; extra entries carry over.',
+    '• That tip is the buy-in. The wallet bot’s confirmation in this group records it. One entry is used per round; extra credit carries over.',
     `• Pot = all entries${s.cutBps > 0 ? ` minus a ${bpsToPercent(s.cutBps)}% house cut` : ' (no house cut)'}. A round starts once the pot reaches ${money(s.minPotMicro, c.token)}.`,
+    '• Buy-in rounds use general trivia, or one alternate topic an admin sets with /settopic.',
     '',
     '<b>Big Game (sponsored freeroll)</b>',
     `• <b>${FREE_TO_PLAY}</b> Anyone in the group can join with the Join button.`,
     `• Anyone can sponsor the prize pool by tipping the vault with <code>${esc(c.bigGameTag)}</code> in the tip. When the pool reaches ${money(s.bigMinMicro, c.token)}, a game is announced with a ${Math.round(s.bigCountdownMs / 60000)}-minute countdown.`,
+    '• Funders choose the topic by adding it to that tip, for example <code>#biggame Science</code>. Topics from every funder are combined. If nobody names one, the game is general trivia.',
     '• Sponsor tips are donations to the prize pool only. They never buy entries, extra answers, or any advantage. Sponsors play free like everyone else.',
     `• Prizes: ${splitsText(s.bigSplitsBps)}.`,
     '',
@@ -54,7 +56,8 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
     `• ${s.questionsPerRound} multiple-choice questions, ${Math.round(s.questionMs / 1000)} seconds each. Only players in the game can answer, one answer per question, first tap counts.`,
     '• Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
     '• If players are still tied to the millisecond, the prize is split evenly. You need at least one correct answer to win a prize.',
-    '• Prizes are paid manually by the admin from the vault via @cctip_bot. Telegram username required.',
+    '• The winner is paid in the group from the vault account. The wallet bot’s confirmation in the group marks it paid. The winner does nothing after the round. The bot has no wallet. Telegram username required.',
+    '• A cancelled round, or a round nobody answers correctly, is refunded in the group the same way.',
   ].join('\n');
 }
 
@@ -76,18 +79,23 @@ export function bigAnnouncementText(opts: {
   joined: number;
   splitsBps: number[];
   questions: number;
+  topic?: string;
 }): string {
-  return [
+  const lines = [
     '<b>🚨 BIG GAME INCOMING 🚨</b>',
     '',
     `<b>Prize pool: ${money(opts.poolMicro, opts.token)}</b> (${splitsText(opts.splitsBps)})`,
+  ];
+  if (opts.topic) lines.push(`Topic: <b>${esc(opts.topic)}</b>`);
+  lines.push(
     `<b>${FREE_TO_PLAY}</b> Tap Join to play. Anyone in the group can join.`,
     '',
     `⏳ Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
     `👥 Joined: ${opts.joined}`,
     `${opts.questions} questions. Score by correct answers, ties by speed. Skill contest, 18+ only, void where prohibited.`,
     `<i>Big Game #${opts.roundId}. The pool was donated by sponsors; sponsors get no advantage.</i>`,
-  ].join('\n');
+  );
+  return lines.join('\n');
 }
 
 export function leaderboardText(title: string, standings: Standing[], totalQ: number, limit = 10): string {
@@ -100,9 +108,14 @@ export function leaderboardText(title: string, standings: Standing[], totalQ: nu
   return [`<b>${esc(title)}</b>`, ...rows].join('\n');
 }
 
+/** Round result. Amounts only: the vault pays in the group, and the wallet confirmation marks it paid. */
 export function payoutBlock(roundId: number, awards: Award[], token: string, kind: 'prize' | 'refund'): string {
   if (!awards.length) return '';
-  const header = kind === 'prize' ? `<b>💸 Admin payout for round #${roundId}</b> (send from the vault account):` : `<b>↩️ Refunds for round #${roundId}</b> (send from the vault account):`;
-  const lines = awards.map((a) => `<code>${esc(tipLine(a.username, a.amountMicro, token))}</code>`);
-  return [header, ...lines, `Then run <code>/markpaid ${roundId}</code>.`].join('\n');
+  const header = kind === 'prize' ? `<b>Paid in the group · round #${roundId}</b>` : `<b>Refunded in the group · round #${roundId}</b>`;
+  const lines = awards.map((a) => `${at(a.username)}: ${money(a.amountMicro, token)}`);
+  const foot =
+    kind === 'prize'
+      ? 'The vault account pays that in this group. The wallet confirmation here marks it paid.'
+      : 'The vault account refunds that in this group. The wallet confirmation here marks it paid.';
+  return [header, ...lines, foot].join('\n');
 }

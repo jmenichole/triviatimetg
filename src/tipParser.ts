@@ -13,6 +13,7 @@ export interface ParsedTip {
   amountMicro: number;
   token: string; // uppercase
   tagged: boolean; // message contained the Big Game tag
+  topic?: string | null; // category named after the tag, if any
 }
 
 export interface ParseOptions {
@@ -62,9 +63,20 @@ function stripFormatting(text: string): string {
     .trim();
 }
 
+function tagBody(tag: string): string {
+  return (tag.startsWith('#') ? tag.slice(1) : tag).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function hasTag(text: string, tag: string): boolean {
-  const t = tag.startsWith('#') ? tag.slice(1) : tag;
+  const t = tagBody(tag);
   return new RegExp(`(^|[^A-Za-z0-9_])#${t}(?![A-Za-z0-9_])`, 'i').test(text);
+}
+
+/** Word after the big-game tag, with or without a second #. Null when the tip is not tagged. */
+export function topicAfterTag(text: string, tag: string): string | null {
+  if (!hasTag(text, tag)) return null;
+  const m = new RegExp(`#${tagBody(tag)}\\b\\s+#?([A-Za-z][A-Za-z-]{0,31})`, 'i').exec(text);
+  return m ? m[1].toLowerCase() : null;
 }
 
 /**
@@ -92,7 +104,34 @@ export function parseTipConfirmation(text: string, opts: ParseOptions): ParsedTi
     if (tok !== token) return null;
     if (recipient !== vault) return null;
     if (sender === vault) return null; // vault paying out is not an entry
-    return { sender, recipient, amountMicro, token: tok, tagged: hasTag(clean, tag) };
+    const tagged = hasTag(clean, tag);
+    return { sender, recipient, amountMicro, token: tok, tagged, topic: tagged ? topicAfterTag(clean, tag) : null };
+  }
+  return null;
+}
+
+/**
+ * Parse a confirmation of the vault paying a player. Same shapes as an entry tip, opposite direction.
+ * Entry tips and rains return null so they stay on the entry path.
+ */
+export function parseVaultPayout(text: string, opts: ParseOptions): ParsedTip | null {
+  if (!text) return null;
+  const vault = opts.vaultUsername.replace(/^@/, '').toLowerCase();
+  const token = (opts.token ?? 'USDC').toUpperCase();
+  const clean = stripFormatting(text);
+  if (/\b(each|rain|airdrop|split among|grab)\b/i.test(clean)) return null;
+
+  for (const p of CONFIRMATION_PATTERNS) {
+    const m = p.re.exec(clean);
+    if (!m) continue;
+    const sender = m[p.sender].toLowerCase();
+    const recipient = m[p.recipient].toLowerCase();
+    const tok = m[p.token].toUpperCase();
+    const amountMicro = parseAmount(m[p.amount]);
+    if (amountMicro === null || amountMicro <= 0) return null;
+    if (tok !== token) return null;
+    if (sender !== vault || recipient === vault) return null;
+    return { sender, recipient, amountMicro, token: tok, tagged: false, topic: null };
   }
   return null;
 }
@@ -102,6 +141,7 @@ export interface ParsedTipCommand {
   amountMicro: number;
   token: string;
   tagged: boolean;
+  topic: string | null;
 }
 
 /**
@@ -126,10 +166,18 @@ export function parseTipCommand(text: string, opts: ParseOptions): ParsedTipComm
   const amountMicro = parseAmount(amountStr);
   if (amountMicro === null || amountMicro <= 0) return null;
   if (tok.toUpperCase() !== token || recipient.toLowerCase() !== vault) return null;
-  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged: hasTag(clean, tag) };
+  const tagged = hasTag(clean, tag);
+  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged, topic: tagged ? topicAfterTag(clean, tag) : null };
 }
 
 /** Stable key used to make sure the same confirmation is never credited twice. */
+/** True when this group message is from the wallet bot, or was sent via that bot. */
+export function isGroupWalletMessage(fromUsername: string | undefined, viaBotUsername: string | undefined, walletUsername: string): boolean {
+  const wallet = walletUsername.replace(/^@/, '').toLowerCase();
+  if (!wallet) return false;
+  return fromUsername?.replace(/^@/, '').toLowerCase() === wallet || viaBotUsername?.replace(/^@/, '').toLowerCase() === wallet;
+}
+
 export function tipDedupeKey(originDateUnix: number, text: string): string {
   // FNV-1a 32-bit over the normalized text; combined with Telegram's original send time.
   let h = 0x811c9dc5;

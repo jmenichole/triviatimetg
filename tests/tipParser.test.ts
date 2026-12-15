@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Sample strings are ASSUMED formats. Replace/extend with real @cctip_bot output before launch.
 import { describe, expect, it } from 'vitest';
-import { parseTipCommand, parseTipConfirmation, tipDedupeKey } from '../src/tipParser';
+import { isGroupWalletMessage, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey } from '../src/tipParser';
 
 const opts = { vaultUsername: 'TriviaVault', token: 'USDC', tag: '#biggame' };
 
@@ -47,13 +47,46 @@ describe('parseTipConfirmation', () => {
 
 describe('parseTipCommand', () => {
   it('reads amount-first and recipient-first forms with the tag', () => {
-    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame', opts)).toEqual({ recipient: 'triviavault', amountMicro: 50_000_000, token: 'USDC', tagged: true });
-    expect(parseTipCommand('/tip@cctip_bot @TriviaVault 0.25 USDC', opts)).toEqual({ recipient: 'triviavault', amountMicro: 250_000, token: 'USDC', tagged: false });
+    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame', opts)).toEqual({ recipient: 'triviavault', amountMicro: 50_000_000, token: 'USDC', tagged: true, topic: null });
+    expect(parseTipCommand('/tip@cctip_bot @TriviaVault 0.25 USDC', opts)).toEqual({ recipient: 'triviavault', amountMicro: 250_000, token: 'USDC', tagged: false, topic: null });
+  });
+  it('reads a topic after the big-game tag and ignores one on an entry tip', () => {
+    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame Science', opts)?.topic).toBe('science');
+    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame #geography', opts)?.topic).toBe('geography');
+    expect(parseTipCommand('/tip 0.25 USDC @TriviaVault science', opts)?.topic).toBeNull();
   });
   it('ignores tips to other users or tokens', () => {
     expect(parseTipCommand('/tip 5 USDC @bob #biggame', opts)).toBeNull();
     expect(parseTipCommand('/tip 5 TRX @TriviaVault', opts)).toBeNull();
     expect(parseTipCommand('/pot', opts)).toBeNull();
+  });
+});
+
+describe('parseVaultPayout', () => {
+  it('reads a payout the vault sends to a player', () => {
+    expect(parseVaultPayout('@TriviaVault tipped @alice 2.25 USDC', opts)).toMatchObject({
+      sender: 'triviavault',
+      recipient: 'alice',
+      amountMicro: 2_250_000,
+      token: 'USDC',
+    });
+    expect(parseVaultPayout('@alice received 2.25 USDC from @TriviaVault', opts)?.recipient).toBe('alice');
+    expect(parseVaultPayout('@TriviaVault sent 2 USDC to @bob', opts)?.recipient).toBe('bob');
+  });
+  it('does not treat an entry tip, a self-tip, or a rain as a payout', () => {
+    expect(parseVaultPayout('@alice tipped @TriviaVault 0.25 USDC', opts)).toBeNull();
+    expect(parseVaultPayout('@TriviaVault tipped @TriviaVault 1 USDC', opts)).toBeNull();
+    expect(parseVaultPayout('@TriviaVault tipped @alice 1 USDC each', opts)).toBeNull();
+    expect(parseVaultPayout('@TriviaVault tipped @alice 1 USDT', opts)).toBeNull();
+  });
+});
+
+describe('isGroupWalletMessage', () => {
+  it('accepts a wallet-bot post or a message sent via that bot, in the group', () => {
+    expect(isGroupWalletMessage('cctip_bot', undefined, 'cctip_bot')).toBe(true);
+    expect(isGroupWalletMessage('alice', 'cctip_bot', '@cctip_bot')).toBe(true);
+    expect(isGroupWalletMessage('alice', undefined, 'cctip_bot')).toBe(false);
+    expect(isGroupWalletMessage(undefined, undefined, 'cctip_bot')).toBe(false);
   });
 });
 

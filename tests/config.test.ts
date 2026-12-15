@@ -17,6 +17,7 @@ describe('config defaults', () => {
     expect(cfg.defaults.bigMinMicro).toBe(50_000_000);
     expect(cfg.defaults.bigCountdownMs).toBe(600_000);
     expect(cfg.defaults.bigSplitsBps).toEqual([10000]);
+    expect(cfg.defaults.paidTopic).toBe('general');
     expect(cfg.vaultUsername).toBe('triviavault');
     expect(cfg.cctipUsername).toBe('cctip_bot');
   });
@@ -37,6 +38,11 @@ describe('copy', () => {
     expect(t).toContain('skill contest');
     expect(t).toContain('score and speed');
     expect(t).toContain(FREE_TO_PLAY);
+    expect(t).toContain('general trivia');
+    expect(t).toContain('alternate topic');
+    expect(t).toContain('Funders choose the topic');
+    expect(t.toLowerCase()).not.toContain('forward');
+    expect(t).toContain('paid in the group');
     expect(FREE_TO_PLAY).toBe('Free to play. No purchase necessary.');
   });
   it('the Big Game announcement says free to play', () => {
