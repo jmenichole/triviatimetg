@@ -606,6 +606,12 @@ export class TriviaBot {
       { command: 'topics', description: 'Question topics' },
       { command: 'chatid', description: 'Show this chat ID' },
     ]);
+    // Keep the bot's public profile in sync with the brand. Failures (e.g. rate limits) are harmless.
+    await this.bot.api.setMyName('Degen Arena').catch(() => undefined);
+    await this.bot.api.setMyShortDescription('Skill games for Telegram. Trivia first, more coming.').catch(() => undefined);
+    await this.bot.api
+      .setMyDescription('Degen Arena: skill games for your group. Play trivia rounds, most correct then fastest wins. Free Big Games too.')
+      .catch(() => undefined);
     const notes = this.recover();
     if (notes.length && this.config.groupChatId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
     void this.bot.start({ allowed_updates: ['message', 'callback_query'], onStart: (me) => console.log(`Degen Arena running as @${me.username}`) });
