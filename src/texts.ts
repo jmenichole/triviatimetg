@@ -9,6 +9,9 @@ import { Standing } from './scoring';
 
 export const FREE_TO_PLAY = 'Free to play. No purchase necessary.';
 
+/** Player-facing name of the sponsored free game (internally "big"). Game titles start with it. */
+export const OPEN_TAB = 'Open Tab';
+
 export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -71,8 +74,9 @@ export function rulesText(
     ]),
   ].join('\n');
   const big = [
-    '<b>Big Game (free)</b>',
-    `<b>${FREE_TO_PLAY}</b> Sponsors pay. You play.`,
+    `<b>${OPEN_TAB} (free)</b>`,
+    `<b>${FREE_TO_PLAY}</b>`,
+    'Sponsors pick up the tab. You rush in.',
     more([
       `Anyone can sponsor the prize pool by tipping the vault with <code>${esc(c.bigGameTag)}</code> in the tip:`,
       `<code>/tip AMOUNT ${token} @${vault} ${esc(c.bigGameTag)}</code>`,
@@ -80,12 +84,12 @@ export function rulesText(
       `Funders choose the topic by adding it to that tip, for example <code>${esc(c.bigGameTag)} Science</code>. Topics from every funder are combined. If nobody names one, the game is general trivia.`,
       'Sponsor tips are donations to the prize pool only. They never buy entries, extra answers, or any advantage. Sponsors play free like everyone else.',
       `Prizes: ${splitsText(s.bigSplitsBps)}.`,
-      'No winner, or cancelled: the pool carries over to the next Big Game.',
+      `No winner, or cancelled: the pool carries over to the next ${OPEN_TAB}.`,
     ]),
   ].join('\n');
   const how = [
     '<b>How it plays</b>',
-    `${s.questionsPerRound} questions, ${Math.round(s.questionMs / 1000)}s each. First tap counts. Exact ties split.`,
+    `${s.questionsPerRound} questions, ${Math.round(s.questionMs / 1000)}s each. First tap counts.`,
     more([
       'Only players in the game can answer, one answer per question, first tap counts.',
       'Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
@@ -127,20 +131,20 @@ export function bigAnnouncementText(opts: {
   topic?: string;
 }): string {
   const lines = [
-    '<b>Big Game incoming</b>',
-    'Free money. The chronically online may now sweat.',
+    `<b>${OPEN_TAB}</b>`,
+    `<b>${FREE_TO_PLAY}</b>`,
+    'Someone else picked up the tab. The chronically online may now sweat.',
     '',
     `<b>Prize pool: ${money(opts.poolMicro, opts.token)}</b> (${splitsText(opts.splitsBps)})`,
   ];
   if (opts.topic) lines.push(`Topic: <b>${esc(opts.topic)}</b>`);
   lines.push(
-    `<b>${FREE_TO_PLAY}</b>`,
     'Tap Join. Anyone in the group can play.',
     '',
     `Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
     `Joined: ${opts.joined}`,
     `${opts.questions} questions. Score by correct answers, ties by speed. Skill contest, 18+ only, void where prohibited.`,
-    `<i>Big Game #${opts.roundId}. The pool was donated by sponsors; sponsors get no advantage.</i>`,
+    `<i>${OPEN_TAB} #${opts.roundId}. The pool was donated by sponsors; sponsors get no advantage.</i>`,
   );
   return lines.join('\n');
 }

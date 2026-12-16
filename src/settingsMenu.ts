@@ -18,9 +18,9 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   min: 'Pot needed to start',
   cut: 'Your cut',
   topic: 'Question topic',
-  bigmin: 'Free game: sponsor pot to start',
-  countdown: 'Free game: start delay',
-  bigsplit: 'Free game: prize split',
+  bigmin: 'Open Tab: sponsor pot to start',
+  countdown: 'Open Tab: start delay',
+  bigsplit: 'Open Tab: prize split',
 };
 
 export const TEST_ROUND_LABEL = 'Test round (free)';
@@ -28,7 +28,7 @@ export const DAD_LABEL = 'Start Degens Against Decency';
 
 export const CANCEL_LABELS: Record<CancelKind, string> = {
   round: 'Cancel round',
-  big: 'Cancel Big Game',
+  big: 'Cancel Open Tab',
 };
 
 /** What to type when replying with a new value. */
@@ -37,7 +37,7 @@ export const SETTING_HINTS: Record<SettingKey, string> = {
   min: 'Reply with the pot needed to start, for example 1.00',
   cut: 'Tap a preset or reply with a percent from 0 to 50, for example 5',
   topic: 'Tap a topic, or reply with its name (general for all trivia)',
-  bigmin: 'Reply with the sponsor pot a free game needs to start, for example 50',
+  bigmin: 'Reply with the sponsor pot an Open Tab needs to start, for example 50',
   countdown: 'Tap a preset or reply with minutes from 1 to 120',
   bigsplit: 'Tap a preset or reply with 1-3 descending percents totalling 100, for example 60 30 10',
 };

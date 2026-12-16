@@ -20,7 +20,7 @@ export interface ParsedTip {
 export interface ParseOptions {
   vaultUsername: string;
   token?: string; // default USDC
-  tag?: string; // default #biggame
+  tag?: Tags; // Open Tab sponsor tag(s); default #opentab and #biggame
   dadTag?: string; // Degens Against Decency sponsor tag, e.g. #dad. Unset: never matched.
 }
 
@@ -65,20 +65,31 @@ function stripFormatting(text: string): string {
     .trim();
 }
 
+/** One tag or several (the Open Tab tag plus aliases). */
+export type Tags = string | readonly string[];
+
+const DEFAULT_TAGS: readonly string[] = ['#opentab', '#biggame'];
+
+function tagList(tags: Tags): readonly string[] {
+  return typeof tags === 'string' ? [tags] : tags;
+}
+
 function tagBody(tag: string): string {
   return (tag.startsWith('#') ? tag.slice(1) : tag).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function hasTag(text: string, tag: string): boolean {
-  const t = tagBody(tag);
-  return new RegExp(`(^|[^A-Za-z0-9_])#${t}(?![A-Za-z0-9_])`, 'i').test(text);
+export function hasTag(text: string, tags: Tags): boolean {
+  return tagList(tags).some((tag) => new RegExp(`(^|[^A-Za-z0-9_])#${tagBody(tag)}(?![A-Za-z0-9_])`, 'i').test(text));
 }
 
 /** Word after the big-game tag, with or without a second #. Null when the tip is not tagged. */
-export function topicAfterTag(text: string, tag: string): string | null {
-  if (!hasTag(text, tag)) return null;
-  const m = new RegExp(`#${tagBody(tag)}\\b\\s+#?([A-Za-z][A-Za-z-]{0,31})`, 'i').exec(text);
-  return m ? m[1].toLowerCase() : null;
+export function topicAfterTag(text: string, tags: Tags): string | null {
+  for (const tag of tagList(tags)) {
+    if (!hasTag(text, tag)) continue;
+    const m = new RegExp(`#${tagBody(tag)}\\b\\s+#?([A-Za-z][A-Za-z-]{0,31})`, 'i').exec(text);
+    if (m) return m[1].toLowerCase();
+  }
+  return null;
 }
 
 /**
@@ -89,7 +100,7 @@ export function parseTipConfirmation(text: string, opts: ParseOptions): ParsedTi
   if (!text) return null;
   const vault = opts.vaultUsername.replace(/^@/, '').toLowerCase();
   const token = (opts.token ?? 'USDC').toUpperCase();
-  const tag = opts.tag ?? '#biggame';
+  const tag = opts.tag ?? DEFAULT_TAGS;
   const clean = stripFormatting(text);
 
   // Multi-recipient / rain / airdrop style messages are never credited automatically.
@@ -156,7 +167,7 @@ export function parseTipCommand(text: string, opts: ParseOptions): ParsedTipComm
   if (!text) return null;
   const vault = opts.vaultUsername.replace(/^@/, '').toLowerCase();
   const token = (opts.token ?? 'USDC').toUpperCase();
-  const tag = opts.tag ?? '#biggame';
+  const tag = opts.tag ?? DEFAULT_TAGS;
   const clean = stripFormatting(text);
   const head = /^\/tip(?:@[A-Za-z0-9_]+)?\s+(.*)$/i.exec(clean);
   if (!head) return null;

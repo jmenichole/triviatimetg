@@ -67,7 +67,7 @@ describe('settings callback data', () => {
   it('menu has all seven settings plus both cancels, and every button parses', () => {
     const b = buttons(menuKeyboard());
     const labels = b.map((x) => x.text).join('|');
-    for (const l of ['Cost to play', 'Pot needed to start', 'Your cut', 'Question topic', 'Free game: sponsor pot to start', 'Free game: start delay', 'Free game: prize split', 'Cancel round', 'Cancel Big Game', 'Test round (free)']) {
+    for (const l of ['Cost to play', 'Pot needed to start', 'Your cut', 'Question topic', 'Open Tab: sponsor pot to start', 'Open Tab: start delay', 'Open Tab: prize split', 'Cancel round', 'Cancel Open Tab', 'Test round (free)']) {
       expect(labels).toContain(l);
     }
     for (const x of b) expect(parseSettingsCallback(x.callback_data)).not.toBeNull();

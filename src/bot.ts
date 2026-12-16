@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import type { BotCommand } from 'grammy/types';
 
-export const SHORT_DESCRIPTION = 'Trivia for your group chat. Most right answers wins, fastest time breaks ties. Free Big Games too. 18+.';
+export const SHORT_DESCRIPTION = 'Trivia for your group chat. Most right answers wins, fastest time breaks ties. Free Open Tab games too. 18+.';
 export const LONG_DESCRIPTION =
-  'Degen Arena: trivia for the chronically online. Most right answers wins, fastest time breaks ties. Paid pots, free Big Games, and Degens Against Decency. Free games: free to play, no purchase necessary. 18+.';
+  'Degen Arena: trivia for the chronically online. Most right answers wins, fastest time breaks ties. Paid rounds play for the pot. Open Tab: someone else picked up the tab. Free to play. No purchase necessary. Degens Against Decency is free too. 18+.';
 const LOGO_PATH = join(__dirname, '..', 'assets', 'logo.jpg');
 import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
@@ -44,7 +44,7 @@ import {
   SettingKey,
   SettingsDeps,
 } from './settingsMenu';
-import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
+import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, OPEN_TAB, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
 import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
 import { applyTip } from './tipLedger';
 import { isTestTitle, TEST_ROUND_CANCELLED, TEST_ROUND_ENDED, TEST_ROUND_TITLE, TestRoundIds, testRoundIntro } from './testRound';
@@ -75,7 +75,7 @@ interface BigLobbyState {
 export function playerCommandList(miniApp: boolean): BotCommand[] {
   const rules = { command: 'rules', description: 'How Degen Arena works' };
   const balance = { command: 'balance', description: 'Your entries' };
-  if (miniApp) return [{ command: 'play', description: 'Play, plus the pot and Big Game pool' }, rules, balance];
+  if (miniApp) return [{ command: 'play', description: 'Play, plus the pot and Open Tab pool' }, rules, balance];
   return [rules, balance, { command: 'pot', description: 'Current pot and entrants' }];
 }
 
@@ -84,7 +84,7 @@ export const ADMIN_MENU_EXTRA: BotCommand[] = [
   { command: 'startround', description: 'Admin: start a paid round' },
   { command: 'pending', description: 'Admin: unpaid payout lines' },
   { command: 'markpaid', description: 'Admin: mark a round paid' },
-  { command: 'settings', description: 'Admin: prices, topic, Big Game, cancel' },
+  { command: 'settings', description: 'Admin: prices, topic, Open Tab, cancel' },
 ];
 
 export class TriviaBot implements ArenaSource {
@@ -135,7 +135,7 @@ export class TriviaBot implements ArenaSource {
   /** A Big Game countdown, shown in the Mini App while nothing is running. */
   upcoming(): { title: string; startsInMs: number; free: boolean } | null {
     if (!this.big) return null;
-    return { title: `Big Game #${this.big.roundId}`, startsInMs: Math.max(0, this.big.endsAt - Date.now()), free: true };
+    return { title: `Open Tab #${this.big.roundId}`, startsInMs: Math.max(0, this.big.endsAt - Date.now()), free: true };
   }
 
   /** Mini App mode is on when PUBLIC_URL is set; otherwise rounds are answered in the chat. */
@@ -368,7 +368,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         } else {
           const reserved = -this.store.poolNetForRound(r.id);
           if (reserved > 0) this.store.poolAdd(reserved, 'restore:interrupted', r.id);
-          notes.push(`Big Game #${r.id} was interrupted; the prize pool was restored.`);
+          notes.push(`Open Tab #${r.id} was interrupted; the prize pool was restored.`);
         }
         this.store.setRoundStatus(r.id, 'interrupted', true);
       });
@@ -391,7 +391,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       const m = ctx.myChatMember.new_chat_member as BotMemberInfo;
       const st = setupStatus(ctx.chat.id, this.group.fromEnv(), m);
       if (st.botIsAdmin) {
-        if (this.adminTipSent.has(ctx.chat.id) || this.store.getSetting(`adminTipShown:${ctx.chat.id}`)) await this.say(`Thanks, I'm an admin now.${st.canPin ? '' : ' Turn on "Pin messages" so I can pin Big Games.'}`).catch(() => undefined);
+        if (this.adminTipSent.has(ctx.chat.id) || this.store.getSetting(`adminTipShown:${ctx.chat.id}`)) await this.say(`Thanks, I'm an admin now.${st.canPin ? '' : ' Turn on "Pin messages" so I can pin Open Tabs.'}`).catch(() => undefined);
       } else {
         await this.maybeAdminTip(m);
       }
@@ -456,7 +456,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       const short = poolShortfall(pool, s.bigMinMicro);
       return ctx.reply(
         [
-          `<b>Big Game pool:</b> ${money(pool, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}`,
+          `<b>Open Tab pool:</b> ${money(pool, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}`,
           short > 0 ? `Needs ${money(short, this.config.token)} more. Sponsor with <code>/tip AMOUNT ${this.config.token} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)}</code>` : 'Ready.',
           `Prizes: ${splitsText(s.bigSplitsBps)}. ${FREE_TO_PLAY}`,
         ].join('\n'),
@@ -529,16 +529,16 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     admin('settopic', (ctx, args) => ctx.reply(this.applySetting('topic', args)));
     admin('setbigsplit', (ctx, args) => ctx.reply(this.applySetting('bigsplit', args)));
 
-    // Manual fallback when a confirmation cannot be forwarded: /credit @user 0.50 [#biggame]
+    // Manual fallback when a confirmation cannot be forwarded: /credit @user 0.50 [#opentab]
     admin('credit', async (ctx, args) => {
       const m = /^@?([A-Za-z0-9_]{3,32})\s+([0-9.,]+)(.*)$/.exec(args);
       const amt = m ? parseAmount(m[2]) : null;
-      if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for a Big Game sponsor tip, ${esc(this.config.dadTag)} for a ${DAD_NAME} sponsor tip)`);
-      const tagged = m[3].toLowerCase().includes(this.config.bigGameTag.toLowerCase());
+      if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for an Open Tab sponsor tip, ${esc(this.config.dadTag)} for a ${DAD_NAME} sponsor tip)`);
+      const tagged = hasTag(m[3], this.config.bigGameTags);
       const dadTagged = !tagged && hasTag(m[3], this.config.dadTag);
       const key = `admin:${ctx.message?.message_id}:${ctx.chat?.id}`;
       await this.handleTip(
-        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTag), dadTagged },
+        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTags), dadTagged },
         key,
         'admin',
       );
@@ -633,9 +633,9 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       const msg = ctx.message;
       const text = msg.text ?? msg.caption ?? '';
       if (!text) return;
-      const parseOpts = { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTag, dadTag: this.config.dadTag };
+      const parseOpts = { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTags, dadTag: this.config.dadTag };
 
-      // 1) A player's own "/tip ... @vault #biggame" command: remember the sponsor intent.
+      // 1) A player's own "/tip ... @vault #opentab" command: remember the sponsor intent.
       if (this.inGroup(ctx) && ctx.from && !ctx.from.is_bot && ctx.from.username) {
         const cmd = parseTipCommand(text, parseOpts);
         if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), cmd.topic);
@@ -679,7 +679,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     const pool = this.store.poolBalance();
     return [
       `Pot: ${money(pot.potMicro, t)} (${entrants} entrant${entrants === 1 ? '' : 's'}, starts at ${money(s.minPotMicro, t)})`,
-      `Big Game pool: ${money(pool, t)} / ${money(s.bigMinMicro, t)}`,
+      `Open Tab pool: ${money(pool, t)} / ${money(s.bigMinMicro, t)}`,
     ].join('\n');
   }
 
@@ -726,20 +726,20 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         this.dad.cancel();
         return `Cancelling ${DAD_NAME}. Nobody paid to play, so nothing to refund.`;
       }
-      if (!this.game || !this.game.isRunning() || this.game.title.startsWith('Big Game')) return 'No paid round is running. (Use /cancelbig for a Big Game.)';
+      if (!this.game || !this.game.isRunning() || this.game.title.startsWith(OPEN_TAB)) return 'No paid round is running. (Use /cancelbig for an Open Tab.)';
       this.game.cancel();
       if (isTestTitle(this.game.title)) return 'Cancelling the test round. Nothing was charged.';
       return 'Cancelling the round. Refund lines will follow.';
     }
     if (this.big) {
       this.endBigLobby(true).catch((e) => console.error(e));
-      return 'Big Game countdown cancelled. The pool stays for the next one.';
+      return 'Open Tab countdown cancelled. The pool stays for the next one.';
     }
-    if (this.game?.isRunning() && this.game.title.startsWith('Big Game')) {
+    if (this.game?.isRunning() && this.game.title.startsWith(OPEN_TAB)) {
       this.game.cancel();
-      return 'Cancelling the Big Game. The pool stays for the next one.';
+      return 'Cancelling the Open Tab. The pool stays for the next one.';
     }
-    return 'No Big Game in progress.';
+    return 'No Open Tab in progress.';
   }
 
   /** Shared by the typed setter commands and /settings. Returns the reply text. */
@@ -771,13 +771,13 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         if (v === null || v <= 0) return 'Usage: /setbigmin 50';
         this.store.setSetting('bigMinMicro', String(v));
         this.maybeTriggerBig();
-        return `Free game: sponsor pot to start set to ${formatAmount(v)} ${this.config.token}.`;
+        return `Open Tab: sponsor pot to start set to ${formatAmount(v)} ${this.config.token}.`;
       }
       case 'countdown': {
         const m = Number(args);
         if (!Number.isInteger(m) || m < 1 || m > 120) return 'Usage: /setcountdown 10   (minutes, 1-120)';
         this.store.setSetting('bigCountdownMs', String(m * 60_000));
-        return `Free game: start delay set to ${m} minute${m === 1 ? '' : 's'}.`;
+        return `Open Tab: start delay set to ${m} minute${m === 1 ? '' : 's'}.`;
       }
       case 'topic': {
         const pick = paidTopicBank(this.bank, args);
@@ -789,7 +789,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         const v = parseSplits(args);
         if (!v) return 'Usage: /setbigsplit 60 30 10   (1-3 descending percents totalling 100)';
         this.store.setSetting('bigSplitsBps', JSON.stringify(v));
-        return `Free game: prize split set to ${splitsText(v)}.`;
+        return `Open Tab: prize split set to ${splitsText(v)}.`;
       }
     }
   }
@@ -814,7 +814,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     return [
       '<b>Topics</b>',
       `Paid rounds: <b>${esc(paid.label)}</b> (general trivia, or one alternate topic).`,
-      `Next Big Game: <b>${esc(next.label)}</b>. Funders choose by adding a topic to the sponsor tip.`,
+      `Next Open Tab: <b>${esc(next.label)}</b>. Funders choose by adding a topic to the sponsor tip.`,
       `Example: <code>/tip 50 ${esc(this.config.token)} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)} Science</code>`,
       lines.length ? lines.join('\n') : 'No alternate topics in the bank yet.',
     ].join('\n');
@@ -822,7 +822,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
 
   /** True when the message is a vault payout confirmation (matched or not). */
   private async settlePayout(text: string, dedupeKey: string, ctx?: Context): Promise<boolean> {
-    const payout = parseVaultPayout(text, { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTag });
+    const payout = parseVaultPayout(text, { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTags });
     if (!payout) return false;
     const settled = applyVaultPayout(this.store, this.config.vaultUsername, payout, dedupeKey);
     if (!settled) {
@@ -862,7 +862,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         : out.ignoredTopic
           ? ` "${esc(out.ignoredTopic)}" is not a topic, so it was not added.`
           : '';
-      const t = `${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.${topicNote}`;
+      const t = `${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Open Tab pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.${topicNote}`;
       await reply(t);
       if (this.groupId !== null) await this.say(t);
       this.maybeTriggerBig();
@@ -1170,7 +1170,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     const ready = shouldTriggerBigGame({
       poolMicro: pool,
       minMicro: s.bigMinMicro,
-      phase: this.big ? 'countdown' : this.game?.isRunning() && this.game.title.startsWith('Big Game') ? 'running' : 'idle',
+      phase: this.big ? 'countdown' : this.game?.isRunning() && this.game.title.startsWith(OPEN_TAB) ? 'running' : 'idle',
       otherGameRunning: !!this.game?.isRunning() || !!this.dad?.isActive(),
     });
     if (!ready) return;
@@ -1233,7 +1233,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
 
     if (cancelled || st.lobby.count() === 0) {
       releasePool('cancelled');
-      if (!cancelled) await this.say('Nobody joined the Big Game. Free money, zero takers. The pool carries over.');
+      if (!cancelled) await this.say('Nobody showed up to the Open Tab. Free money, zero takers. The pool carries over.');
       this.afterGame();
       return;
     }
@@ -1246,13 +1246,13 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     const questions = pickRound(st.topic.questions, s.questionsPerRound);
     const link = this.linkConfig();
     const kb = link ? groupPlayKeyboard(link, st.roundId) : undefined;
-    const header = `<b>Big Game #${st.roundId} is live.</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`;
+    const header = `<b>Open Tab #${st.roundId} is live.</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`;
     const progress = this.progressUpdater(header, kb);
     const game = new TriviaGame(
       this.bot.api,
       this.chatId,
       st.roundId,
-      `Big Game #${st.roundId}`,
+      `Open Tab #${st.roundId}`,
       players,
       questions,
       s.questionMs,
@@ -1280,7 +1280,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     try {
       if (res.cancelled) {
         releasePool('cancelled');
-        await this.say(`Big Game #${st.roundId} was cancelled. The pool carries over.`);
+        await this.say(`Open Tab #${st.roundId} was cancelled. The pool carries over.`);
         return;
       }
       for (const r of res.standings) this.store.setResult(st.roundId, r.username, r.score, r.totalMs);
@@ -1290,14 +1290,14 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         if (alloc.remainderMicro > 0) this.store.poolAdd(alloc.remainderMicro, 'unallocated', st.roundId);
         this.store.setRoundStatus(st.roundId, alloc.awards.length ? 'completed' : 'nowinner', true);
       });
-      await this.say(leaderboardText(`Big Game #${st.roundId} results`, res.standings, res.questionCount));
+      await this.say(leaderboardText(`Open Tab #${st.roundId} results`, res.standings, res.questionCount));
       if (!alloc.awards.length) {
-        await this.say('Nobody got one right. The whole pool carries over to the next Big Game.');
+        await this.say('Nobody got one right. The whole pool carries over to the next Open Tab.');
         return;
       }
       const places = alloc.awards.map((a) => `#${a.place} ${at(a.username)}: ${money(a.amountMicro, this.config.token)}`).join('\n');
       await this.say(
-        `<b>Big Game winners</b>\n${places}\n\n${payoutBlock(st.roundId, alloc.awards, this.config.token, 'prize')}` +
+        `<b>Open Tab winners</b>\n${places}\n\n${payoutBlock(st.roundId, alloc.awards, this.config.token, 'prize')}` +
           (alloc.remainderMicro > 0 ? `\n<i>${money(alloc.remainderMicro, this.config.token)} unallocated (rounding/unused places) returns to the pool.</i>` : ''),
       );
     } finally {

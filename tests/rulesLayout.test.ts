@@ -35,7 +35,7 @@ describe('/rules layout', () => {
 
   it('has one bold header per section, in order, each with at most three visible lines', () => {
     const t = rules(0);
-    const headers = ['Paid rounds', 'Big Game (free)', 'Degens Against Decency (free)', 'How it plays'];
+    const headers = ['Paid rounds', 'Open Tab (free)', 'Degens Against Decency (free)', 'How it plays'];
     const at = headers.map((h) => t.indexOf(`<b>${h}</b>`));
     expect(at.every((i) => i > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
@@ -49,14 +49,14 @@ describe('/rules layout', () => {
   it('keeps the detail (tip mechanics, sponsor tags, scoring, refunds) in the collapsed parts', () => {
     const t = rules(0);
     expect(t).toContain('The bot credits it from the wallet bot’s confirmation in this group.');
-    expect(t).toContain('<code>/tip AMOUNT USDC @triviavault #biggame</code>');
+    expect(t).toContain('<code>/tip AMOUNT USDC @triviavault #opentab</code>');
     expect(t).toContain('<code>/tip AMOUNT USDC @triviavault #dad</code>');
     expect(t).toContain('Pot = all entries (no house cut). A round starts once the pot reaches 1.00 USDC.');
     expect(t).toContain('a game is announced with a 10-minute countdown');
     expect(t).toContain('Ties are broken by total answer time');
     expect(t).toContain('the prize is split evenly');
     expect(t).toContain('entries are refunded in the group');
-    expect(t).toContain('the pool carries over to the next Big Game');
+    expect(t).toContain('the pool carries over to the next Open Tab');
     expect(t.toLowerCase()).not.toContain('forward');
     expect(t).not.toMatch(EMOJI);
     expect(t.length).toBeLessThan(4096 - 200); // Telegram message limit, with room for the status footer
@@ -79,7 +79,7 @@ describe('bot profile text', () => {
     expect(LONG_DESCRIPTION.length).toBeLessThanOrEqual(512);
     expect(SHORT_DESCRIPTION).not.toMatch(EMOJI);
     expect(LONG_DESCRIPTION).not.toMatch(EMOJI);
-    expect(LONG_DESCRIPTION).toContain('free to play, no purchase necessary');
+    expect(LONG_DESCRIPTION).toContain(`Open Tab: someone else picked up the tab. ${FREE_TO_PLAY}`);
     expect(LONG_DESCRIPTION).toContain('18+');
     expect(SHORT_DESCRIPTION + LONG_DESCRIPTION).not.toMatch(/buy[- ]?in|tiltcheck/i);
   });
