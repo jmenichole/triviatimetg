@@ -606,6 +606,8 @@ export class TriviaBot implements ArenaSource {
 
   /** Shared by the typed setter commands and /settings. Returns the reply text. */
   applySetting(key: SettingKey, args: string): string {
+    // No value typed (e.g. tapped from the command menu): show the current value, change nothing.
+    if (!args.trim()) return `Current: ${this.settingValue(key)}. Send the command with a new value to change it, or use /settings.`;
     switch (key) {
       case 'price': {
         const v = parseAmount(args);
