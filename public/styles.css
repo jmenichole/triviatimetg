@@ -70,3 +70,39 @@ body {
 .foot { margin-top: 22px; }
 .scores { margin-top: 16px; line-height: 1.6; }
 .opt.entry .letter { background: var(--accent); color: var(--accent-text); }
+/* Home screen: one card per game. Skimmable: name, status, one fact line, three short how-to lines. */
+.ghost {
+  background: var(--bg2); color: var(--text); border: 0; border-radius: 999px;
+  font: inherit; font-size: 14px; font-weight: 600; padding: 6px 14px; cursor: pointer;
+}
+.home-cards { display: grid; gap: 12px; }
+.gcard { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; }
+.gcard-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gcard-name { font-weight: 800; font-size: 17px; }
+.tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--hint); }
+.tag.free { color: var(--good); }
+.gstatus { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; }
+.gstatus .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hint); flex: 0 0 8px; }
+.gstatus.s-live .dot { background: var(--good); }
+.gstatus.s-lobby .dot, .gstatus.s-countdown .dot { background: var(--accent); }
+.gdetail { font-size: 14px; margin-top: 2px; }
+.gcountdown { font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.facts { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.howto { margin: 8px 0 0; padding-left: 18px; color: var(--hint); font-size: 14px; }
+.howto li { margin: 1px 0; }
+.pay { margin-top: 10px; }
+.tipcode {
+  display: block; margin: 4px 0; padding: 8px 10px; border-radius: 10px; background: var(--bg);
+  font-size: 14px; overflow-wrap: anywhere; cursor: copy; position: relative;
+}
+.tipcode[data-copied]::after { content: "Copied"; position: absolute; right: 10px; color: var(--good); font-family: inherit; }
+.legal { margin-top: 8px; font-weight: 700; }
+.admin { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--hint) 30%, transparent); }
+.admin-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--hint); margin-bottom: 4px; }
+.secondary {
+  background: transparent; color: var(--accent); border: 2px solid var(--accent); border-radius: var(--radius);
+  font: inherit; font-weight: 700; padding: 10px 16px; width: 100%; margin: 4px 0; cursor: pointer;
+}
+.gcard .primary { margin: 10px 0 0; }
+.cnote { min-height: 0; margin-top: 6px; color: var(--hint); }
+.cnote:empty { display: none; }

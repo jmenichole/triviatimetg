@@ -88,7 +88,9 @@ npm start          # or: npm run dev
 With `PUBLIC_URL` set, questions are no longer posted in the group. When a round starts the bot posts a **Play now** button; it opens the Degen Arena Mini App over the chat, which shows the question, four options, a countdown and the player's own score, in Telegram's light or dark theme. Entries (tips to the vault through @cctip_bot), announcements, the leaderboard and the payout lines all stay in the group exactly as before. Without `PUBLIC_URL` the bot plays in the chat as it always has.
 
 **How it is wired**
-- The same Node process serves the static app (`public/`), a JSON API (`/api/state`, `/api/answer`, `/api/join`) and `/healthz` on `PORT` (default 8080). One port.
+- The same Node process serves the static app (`public/`), a JSON API (`/api/state`, `/api/answer`, `/api/join`, `/api/home`, `/api/admin/start`) and `/healthz` on `PORT` (default 8080). One port.
+- **Home screen:** whenever you are not in a running game, the Mini App shows one card per game (Trivia, Open Tab, Degens Against Decency): a three-line how-to, the status (Live now, Lobby open, Countdown, Not running), the pot or pool or prize, and Join or Open game when that makes sense. In a game, a Home button goes back to the cards. Data comes from `GET /api/home`, polled every 5 seconds while the cards are on screen.
+- **Admin starts:** admins of the game group (or `ADMIN_IDS`) also see Start buttons on the cards. `POST /api/admin/start` with `{"game":"trivia"|"test"|"opentab"|"dad"}` checks admin from the signed `initData` user (403 otherwise) and runs the same start as the chat command, so nothing starts while another game runs (409 with the reason). Open Tab starts only once the pool has reached the minimum.
 - Every API call carries Telegram's `initData` (`Authorization: tma <initData>`). The server checks its HMAC with `BOT_TOKEN` as Telegram documents and refuses anything older than 1 hour.
 - The server owns timing. It records when each question opens, accepts an answer only inside the timer (15 s by default), and measures response time itself. The correct answer is only sent after the question closes.
 - Paid rounds: only players charged an entry for this round can answer (matched by username and, when known, Telegram user ID). One answer per question; the first one counts.
@@ -203,6 +205,7 @@ src/
   settingsMenu.ts /settings buttons: callback parsing, presets, admin gating, reply prompts
   game.ts         live question loop, server-side timing; chat buttons or Mini App mode
   webServer.ts    HTTP: Mini App static files, JSON API, /healthz
+  home.ts         Mini App home screen cards: copy and per-state status/actions
   initData.ts     Telegram WebApp initData HMAC validation
   miniapp.ts      t.me Mini App links and Play buttons
   tipParser.ts    pure @cctip_bot confirmation + /tip command parsers

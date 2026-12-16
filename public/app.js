@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Degen Arena Mini App client. Polls the server for state; the server owns all timing and scoring.
+// Home screen (game cards) whenever you are not in a running game; game screens take over when you are.
 (function () {
   'use strict';
   var tg = window.Telegram && window.Telegram.WebApp;
@@ -13,6 +14,15 @@
   var tickTimer = null;
   var sending = false;
   var renderedKey = '';
+  var FOOT_GAME = 'Most correct wins. Fastest breaks ties. Skill, not luck.';
+  // Home screen state. homeForced: the player tapped Home while in a game; cleared by Open game / Join or a new game.
+  var home = null;
+  var homeAt = 0;
+  var homeJson = '';
+  var homeTimer = null;
+  var homeForced = false;
+  var gameKey = '';
+  var cardNotes = {};
 
   if (tg) {
     tg.ready();
@@ -25,6 +35,7 @@
   function status(title, sub) {
     show('status', true);
     show('play', false);
+    show('home', false);
     $('status-title').textContent = title;
     $('status-sub').textContent = sub || '';
   }
@@ -85,7 +96,23 @@
     return Math.max(0, g.msLeft - (Date.now() - receivedAt));
   }
 
+  function fmtCountdown(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60);
+    var r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function tickHome() {
+    var els = document.querySelectorAll('[data-countdown]');
+    for (var i = 0; i < els.length; i++) {
+      var left = Number(els[i].dataset.countdown) - (Date.now() - homeAt);
+      els[i].textContent = 'Starts in ' + fmtCountdown(left);
+    }
+  }
+
   function tick() {
+    if (!$('home').classList.contains('hidden')) tickHome();
     var d = state && state.dad;
     if (d && d.msLeft !== null) $('dad-timer').textContent = String(Math.ceil(Math.max(0, d.msLeft - (Date.now() - receivedAt)) / 1000));
     var g = state && state.game;
@@ -141,7 +168,6 @@
   function renderDad(d) {
     show('status', false);
     show('play', false);
-    show('join', false);
     show('dad', true);
     $('round-title').textContent = 'Degens Against Decency';
     $('my-score').textContent = '0';
@@ -181,20 +207,206 @@
     $('dad-scores').textContent = d.phase === 'lobby' ? '' : d.scores.map(function (x) { return '@' + x.username + ' ' + x.score; }).join('   ');
   }
 
+  // ---- Home screen: one card per game. Copy comes from the server (/api/home); this only draws it. ----
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  function loadHome() {
+    return api('/api/home').then(function (r) {
+      if (r.status === 401) { stopHome(); status('Session expired', 'Close and reopen Degen Arena from Telegram.'); return; }
+      if (r.status === 200 && r.body && r.body.home) setHome(r.body.home);
+    }).catch(function () { /* next tick retries */ });
+  }
+
+  function setHome(h) {
+    home = h;
+    homeAt = Date.now();
+    var j = JSON.stringify(h);
+    if (j !== homeJson) { homeJson = j; drawHome(); }
+    else tickHome();
+  }
+
+  function startHome() {
+    if (homeTimer) return;
+    loadHome();
+    homeTimer = setInterval(loadHome, 5000);
+  }
+
+  function stopHome() {
+    clearInterval(homeTimer);
+    homeTimer = null;
+  }
+
+  function cardNote(id, text) {
+    cardNotes[id] = text;
+    var n = document.querySelector('[data-note="' + id + '"]');
+    if (n) n.textContent = text || '';
+  }
+
+  function doAction(card) {
+    var a = card.action;
+    if (!a) return;
+    if (a.kind === 'open') { homeForced = false; render(); return; }
+    if (sending) return;
+    sending = true;
+    haptic('tap');
+    api(a.api === 'dad' ? '/api/dad/join' : '/api/join', { method: 'POST', body: {} }).then(function (r) {
+      sending = false;
+      var b = r.body || {};
+      var ok = r.status === 200;
+      haptic(ok ? 'success' : 'error');
+      cardNote(card.id, b.message || (ok ? '' : 'Could not join.'));
+      if (ok) homeForced = false;
+      var st = b.state || (b.me ? b : null);
+      if (st) apply(st); else poll();
+      loadHome();
+    }).catch(function () {
+      sending = false;
+      cardNote(card.id, 'Network hiccup. Tap again.');
+    });
+  }
+
+  function adminStart(card, kind) {
+    if (sending) return;
+    sending = true;
+    haptic('tap');
+    api('/api/admin/start', { method: 'POST', body: { game: kind } }).then(function (r) {
+      sending = false;
+      var b = r.body || {};
+      haptic(b.ok ? 'success' : 'error');
+      cardNote(card.id, r.status === 403 ? 'Admins only.' : (b.message || ''));
+      if (b.home) setHome(b.home);
+      poll();
+    }).catch(function () {
+      sending = false;
+      cardNote(card.id, 'Network hiccup. Tap again.');
+    });
+  }
+
+  function copyCode(text, node) {
+    var done = function () { node.dataset.copied = '1'; haptic('success'); setTimeout(function () { delete node.dataset.copied; }, 1500); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () {}); return; }
+    } catch (e) { /* fall through */ }
+  }
+
+  function drawCard(c) {
+    var card = el('article', 'gcard');
+    var head = el('div', 'gcard-head');
+    head.appendChild(el('div', 'gcard-name', c.name));
+    head.appendChild(el('span', 'tag' + (c.free ? ' free' : ''), c.free ? 'Free' : 'Paid'));
+    card.appendChild(head);
+
+    var st = el('div', 'gstatus s-' + c.status);
+    st.appendChild(el('span', 'dot'));
+    st.appendChild(el('b', null, c.statusLabel));
+    card.appendChild(st);
+    var detail = el('div', 'gdetail', c.detail);
+    card.appendChild(detail);
+    if (c.countdownMs !== null && c.countdownMs !== undefined) {
+      var cd = el('div', 'gcountdown');
+      cd.dataset.countdown = String(c.countdownMs);
+      card.appendChild(cd);
+    }
+    if (c.facts && c.facts.length) card.appendChild(el('div', 'facts', c.facts.join(' · ')));
+
+    var ul = el('ul', 'howto');
+    c.howTo.forEach(function (line) { ul.appendChild(el('li', null, line)); });
+    card.appendChild(ul);
+
+    if (c.pay) {
+      var pay = el('div', 'pay');
+      pay.appendChild(el('div', 'small', c.pay.line));
+      var code = el('code', 'tipcode', c.pay.code);
+      code.title = 'Tap to copy';
+      code.addEventListener('click', function () { copyCode(c.pay.code, code); });
+      pay.appendChild(code);
+      pay.appendChild(el('div', 'muted small', c.pay.note));
+      card.appendChild(pay);
+    }
+    if (c.legal) card.appendChild(el('div', 'legal small', c.legal));
+
+    if (c.action) {
+      var btn = el('button', 'primary', c.action.label);
+      btn.type = 'button';
+      btn.addEventListener('click', function () { doAction(c); });
+      card.appendChild(btn);
+    }
+    if (c.admin) {
+      var adm = el('div', 'admin');
+      adm.appendChild(el('div', 'admin-label', 'Admin'));
+      c.admin.starts.forEach(function (sb) {
+        var b = el('button', 'secondary', sb.label);
+        b.type = 'button';
+        b.addEventListener('click', function () { adminStart(c, sb.kind); });
+        adm.appendChild(b);
+      });
+      if (c.admin.note) adm.appendChild(el('div', 'muted small', c.admin.note));
+      card.appendChild(adm);
+    }
+    var note = el('div', 'cnote small', cardNotes[c.id] || '');
+    note.dataset.note = c.id;
+    note.setAttribute('aria-live', 'polite');
+    card.appendChild(note);
+    return card;
+  }
+
+  function drawHome() {
+    var box = $('home-cards');
+    box.innerHTML = '';
+    if (!home) { box.appendChild(el('div', 'card center muted', 'Loading games…')); return; }
+    home.cards.forEach(function (c) { box.appendChild(drawCard(c)); });
+    $('foot').textContent = home.legal;
+    tickHome();
+  }
+
+  function renderHome() {
+    show('status', false);
+    show('play', false);
+    show('dad', false);
+    show('home', true);
+    show('home-btn', false);
+    show('score-box', false);
+    $('round-title').textContent = 'Pick a game';
+    $('foot').textContent = home ? home.legal : '';
+    if (!home) drawHome();
+    startHome();
+  }
+
+  function inGame(s) {
+    if (s.dad) return !!s.dad.isPlayer;
+    var g = s.game;
+    return !!(g && g.eligible && g.phase !== 'done');
+  }
+
   function render() {
     var s = state || {};
-    show('dad', !!s.dad);
-    if (s.dad) {
-      if (s.me && !s.me.username) { show('dad', false); status('Username needed', 'Set a Telegram username in Settings to play, then reopen.'); return; }
-      return renderDad(s.dad);
-    }
-    var g = s.game;
-    $('my-score').textContent = g ? String(g.myScore) : '0';
-    show('join', !!(g && g.canJoin));
     if (s.me && !s.me.username) {
+      show('dad', false); show('home', false); stopHome();
       status('Username needed', 'Set a Telegram username in Settings to play, then reopen.');
       return;
     }
+    var key = s.dad ? 'd' + s.dad.gameId : s.game ? 'g' + s.game.roundId : '';
+    if (key !== gameKey) { gameKey = key; homeForced = false; }
+    if (!inGame(s) || homeForced) return renderHome();
+    stopHome();
+    show('home', false);
+    show('home-btn', true);
+    show('score-box', true);
+    $('foot').textContent = FOOT_GAME;
+    renderGame();
+  }
+
+  function renderGame() {
+    var s = state || {};
+    show('dad', !!s.dad);
+    if (s.dad) return renderDad(s.dad);
+    var g = s.game;
+    $('my-score').textContent = g ? String(g.myScore) : '0';
     if (!g) {
       $('round-title').textContent = 'Trivia';
       if (s.upcoming) {
@@ -277,12 +489,7 @@
 
   $('dad-join').addEventListener('click', function () { dadSend('/api/dad/join', {}); });
 
-  $('join-btn').addEventListener('click', function () {
-    api('/api/join', { method: 'POST' }).then(function (r) {
-      if (r.status === 200) { haptic('success'); apply(r.body); }
-      else { $('feedback').textContent = 'Could not join.'; poll(); }
-    });
-  });
+  $('home-btn').addEventListener('click', function () { homeForced = true; haptic('tap'); render(); });
 
   if (!initData) {
     status('Open from Telegram', 'Tap Play now in the Degen Arena group to open this game.');
