@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import type { BotCommand } from 'grammy/types';
 
-export const SHORT_DESCRIPTION = 'Skill games and party rounds for your group. Tip in with Cwallet, play free Big Games, or sponsor one.';
+export const SHORT_DESCRIPTION = 'Skill games for your group. Jump in, outplay the room, win it all. Free Big Games, or sponsor one.';
 export const LONG_DESCRIPTION =
-  'Degen Arena: skill games and party rounds for your group. Most correct, then fastest, wins. Tip in with Cwallet for buy-in rounds, play free Big Games (no purchase necessary), or sponsor one.';
+  'Degen Arena: skill games and party rounds for your group. Most correct, then fastest, wins. Play entry rounds, free Big Games (no purchase necessary), or sponsor one.';
 const LOGO_PATH = join(__dirname, '..', 'assets', 'logo.jpg');
 import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
@@ -298,7 +298,7 @@ export class TriviaBot implements ArenaSource {
         [
           '<b>🏟️ Degen Arena · Trivia</b>',
           'Skill trivia for this group. /rules for how it works.',
-          'Paste one entry line in the group. /pot has it. The wallet confirmation there is the buy-in.',
+          'Paste one entry line in the group. /pot has it. The wallet confirmation there is your entry.',
           '/pot · /balance · /bigpool · /topics' + (this.miniApp ? ' · /play' : ''),
           'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /settopic /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
           '',
@@ -498,7 +498,7 @@ export class TriviaBot implements ArenaSource {
         if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), cmd.topic);
       }
 
-      // 2) Wallet confirmation in the group. That post records the buy-in or marks a payout paid. No forward.
+      // 2) Wallet confirmation in the group. That post records the entry or marks a payout paid. No forward.
       const origin = msg.forward_origin;
       if (this.inGroup(ctx) && !origin && isGroupWalletMessage(ctx.from?.username, msg.via_bot?.username, this.config.cctipUsername)) {
         const key = tipDedupeKey(msg.date, text);
