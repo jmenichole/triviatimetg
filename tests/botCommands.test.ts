@@ -85,7 +85,7 @@ describe('hidden commands still work when typed', () => {
     expect(t.lastText()).toBe('Admins only.');
     expect(t.store.settings(t.config.defaults).cutBps).toBe(0);
     await t.say(ADMIN, '/setcut 5');
-    expect(t.lastText()).toBe('House cut set to 5%.');
+    expect(t.lastText()).toBe('Your cut set to 5%.');
     expect(t.store.settings(t.config.defaults).cutBps).toBe(500);
     await t.say(ADMIN, '/setprice 0.5');
     expect(t.store.settings(t.config.defaults).entryPriceMicro).toBe(500_000);
@@ -135,7 +135,7 @@ describe('/settings', () => {
     expect(prompt.payload.reply_markup).toMatchObject({ force_reply: true });
     const promptId = t.calls.indexOf(prompt) + 1; // fake message_id = call count at send
     await t.say(ADMIN, '0.40', promptId);
-    expect(t.lastText()).toContain('Entry price set to 0.4');
+    expect(t.lastText()).toContain('Cost to play set to 0.4');
     expect(t.store.settings(t.config.defaults).entryPriceMicro).toBe(400_000);
   });
 

@@ -84,17 +84,17 @@ function setup(o: FakeOpts = {}) {
 describe('welcome copy', () => {
   it('is three short lines, says entry not buy-in', () => {
     const t = welcomeText(10);
-    expect(t).toBe('🎮 Degen Arena — trivia for this group\n1. Tap Play  2. Answer 10 quick questions  3. Most correct wins the pot\nFree Big Games too. /rules for details');
+    expect(t).toBe('Degen Arena. Trivia for this group.\n1. Tap Play  2. Answer 10 quick questions  3. Most correct takes the pot\nFree Big Games too. /rules if you read instructions.');
     expect(t.split('\n')).toHaveLength(3);
     expect(t.toLowerCase()).not.toContain('buy-in');
   });
 
   it('Play is a Mini App link when there is one, a callback in chat mode', () => {
     const mini = welcomeKeyboard('https://t.me/arena_bot?startapp=play').inline_keyboard[0];
-    expect(mini[0]).toMatchObject({ text: '▶️ Play', url: 'https://t.me/arena_bot?startapp=play' });
-    expect(mini[1]).toMatchObject({ text: '📜 Rules', callback_data: 'w:rules' });
+    expect(mini[0]).toMatchObject({ text: 'Play', url: 'https://t.me/arena_bot?startapp=play' });
+    expect(mini[1]).toMatchObject({ text: 'Rules', callback_data: 'w:rules' });
     const chat = welcomeKeyboard(null).inline_keyboard[0];
-    expect(chat[0]).toMatchObject({ text: '▶️ Play', callback_data: 'w:play' });
+    expect(chat[0]).toMatchObject({ text: 'Play', callback_data: 'w:play' });
   });
 
   it('recognises only the bot-authored welcome', () => {
@@ -176,7 +176,7 @@ describe('TriviaBot welcome', () => {
     const t = setup({ publicUrl: 'https://arena.example.com' });
     await t.groupMsg(ADMIN, '/help');
     const kb = t.welcomes()[0].payload.reply_markup as { inline_keyboard: { text: string; url?: string }[][] };
-    expect(kb.inline_keyboard[0][0]).toMatchObject({ text: '▶️ Play', url: 'https://t.me/arena_bot?startapp=play' });
+    expect(kb.inline_keyboard[0][0]).toMatchObject({ text: 'Play', url: 'https://t.me/arena_bot?startapp=play' });
   });
 
   it('skips when its welcome is already pinned (restart, DB reset, re-adopt)', async () => {

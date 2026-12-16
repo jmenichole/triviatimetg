@@ -14,13 +14,13 @@ export const SETTING_KEYS: readonly SettingKey[] = ['price', 'min', 'cut', 'topi
 const CANCEL_KINDS: readonly CancelKind[] = ['round', 'big'];
 
 export const SETTING_LABELS: Record<SettingKey, string> = {
-  price: 'Entry price',
-  min: 'Minimum pot',
-  cut: 'House cut',
-  topic: 'Topic',
-  bigmin: 'Big Game threshold',
-  countdown: 'Big Game countdown',
-  bigsplit: 'Big Game split',
+  price: 'Cost to play',
+  min: 'Pot needed to start',
+  cut: 'Your cut',
+  topic: 'Question topic',
+  bigmin: 'Free game: sponsor pot to start',
+  countdown: 'Free game: start delay',
+  bigsplit: 'Free game: prize split',
 };
 
 export const TEST_ROUND_LABEL = 'Test round (free)';
@@ -32,11 +32,11 @@ export const CANCEL_LABELS: Record<CancelKind, string> = {
 
 /** What to type when replying with a new value. */
 export const SETTING_HINTS: Record<SettingKey, string> = {
-  price: 'Reply with the entry price, for example 0.25',
-  min: 'Reply with the minimum pot, for example 1.00',
+  price: 'Reply with the cost to play per entry, for example 0.25',
+  min: 'Reply with the pot needed to start, for example 1.00',
   cut: 'Tap a preset or reply with a percent from 0 to 50, for example 5',
   topic: 'Tap a topic, or reply with its name (general for all trivia)',
-  bigmin: 'Reply with the Big Game pool threshold, for example 50',
+  bigmin: 'Reply with the sponsor pot a free game needs to start, for example 50',
   countdown: 'Tap a preset or reply with minutes from 1 to 120',
   bigsplit: 'Tap a preset or reply with 1-3 descending percents totalling 100, for example 60 30 10',
 };
@@ -145,18 +145,19 @@ export function presetValue(key: SettingKey, value: string, topics: readonly Top
 }
 
 export function menuText(): string {
-  return '<b>⚙️ Settings</b>\nTap one to see its value and change it.';
+  return '<b>Settings</b>\nTap one to see it or change it.';
 }
 
 export function menuKeyboard(): InlineKeyboard {
   const kb = new InlineKeyboard();
-  SETTING_KEYS.forEach((k, i) => {
-    kb.text(SETTING_LABELS[k], settingsCallbackData({ type: 'open', key: k }));
-    if (i % 2 === 1) kb.row();
-  });
-  kb.row();
-  kb.text(`🛑 ${CANCEL_LABELS.round}`, settingsCallbackData({ type: 'askCancel', kind: 'round' }));
-  kb.text(`🛑 ${CANCEL_LABELS.big}`, settingsCallbackData({ type: 'askCancel', kind: 'big' }));
+  // Short labels two per row; the longer free-game labels get a row each so Telegram does not cut them off.
+  const rows: SettingKey[][] = [['price', 'min'], ['cut', 'topic'], ['bigmin'], ['countdown'], ['bigsplit']];
+  for (const row of rows) {
+    for (const k of row) kb.text(SETTING_LABELS[k], settingsCallbackData({ type: 'open', key: k }));
+    kb.row();
+  }
+  kb.text(CANCEL_LABELS.round, settingsCallbackData({ type: 'askCancel', kind: 'round' }));
+  kb.text(CANCEL_LABELS.big, settingsCallbackData({ type: 'askCancel', kind: 'big' }));
   kb.row().text(TEST_ROUND_LABEL, settingsCallbackData({ type: 'testRound' }));
   kb.row().text('Close', settingsCallbackData({ type: 'dismiss' }));
   return kb;
@@ -168,7 +169,7 @@ export function settingKeyboard(key: SettingKey, topics: readonly TopicChoice[])
     kb.text(p.label, settingsCallbackData({ type: 'preset', key, value: p.value }));
     if (i % 3 === 2) kb.row();
   });
-  kb.row().text('⬅️ Back', settingsCallbackData({ type: 'menu' }));
+  kb.row().text('Back', settingsCallbackData({ type: 'menu' }));
   return kb;
 }
 
@@ -234,7 +235,7 @@ export interface SettingsReply {
 export const ADMINS_ONLY = 'Admins only.';
 
 function settingText(key: SettingKey, current: string): string {
-  return `<b>⚙️ ${SETTING_LABELS[key]}</b>\nNow: <b>${esc(current)}</b>\n${SETTING_HINTS[key]}.`;
+  return `<b>${SETTING_LABELS[key]}</b>\nNow: <b>${esc(current)}</b>\n${SETTING_HINTS[key]}.`;
 }
 
 /** A tap on a settings button. Non-admins get a refusal and nothing runs. */
@@ -253,7 +254,7 @@ export async function handleSettingsTap(deps: SettingsDeps, userId: number | und
       const arg = presetValue(action.key, action.value, deps.topics());
       if (arg === null) return { toast: 'That option is no longer available.' };
       const result = deps.apply(action.key, arg);
-      return { toast: result.slice(0, 190), text: `✅ ${esc(result)}\n\n${menuText()}`, keyboard: menuKeyboard() };
+      return { toast: result.slice(0, 190), text: `Done. ${esc(result)}\n\n${menuText()}`, keyboard: menuKeyboard() };
     }
     case 'askCancel':
       return { text: `<b>${CANCEL_LABELS[action.kind]}?</b>\nAre you sure?`, keyboard: confirmKeyboard(action.kind) };

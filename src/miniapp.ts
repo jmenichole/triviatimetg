@@ -28,11 +28,11 @@ export function miniAppLink(c: MiniAppLinkConfig, roundId: number | null = null)
 }
 
 /** Group-safe keyboard: a url button that opens the Mini App. */
-export function groupPlayKeyboard(c: MiniAppLinkConfig, roundId: number | null, label = '▶️ Play now'): InlineKeyboard {
+export function groupPlayKeyboard(c: MiniAppLinkConfig, roundId: number | null, label = 'Play now'): InlineKeyboard {
   return new InlineKeyboard().url(label, miniAppLink(c, roundId));
 }
 
 /** Private-chat keyboard: a web_app button (only valid in private chats). */
-export function privatePlayKeyboard(publicUrl: string, label = '▶️ Play Degen Arena'): InlineKeyboard {
+export function privatePlayKeyboard(publicUrl: string, label = 'Play Degen Arena'): InlineKeyboard {
   return new InlineKeyboard().webApp(label, publicUrl);
 }

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import type { BotCommand } from 'grammy/types';
 
-export const SHORT_DESCRIPTION = 'Skill games for your group. Jump in, outplay the room, win it all. Free Big Games, or sponsor one.';
+export const SHORT_DESCRIPTION = 'Trivia for your group chat. Outplay the room, take the pot. Free Big Games too. No luck, no excuses.';
 export const LONG_DESCRIPTION =
-  'Degen Arena: skill games and party rounds for your group. Most correct, then fastest, wins. Play entry rounds, free Big Games (no purchase necessary), or sponsor one.';
+  'Degen Arena: trivia for group chats that think they are smarter than they are. Most correct answers wins. Fastest breaks ties. Zero luck involved. Play entry rounds for the pot, jump into free Big Games (free to play, no purchase necessary), or sponsor one and watch your friends fight over it.';
 const LOGO_PATH = join(__dirname, '..', 'assets', 'logo.jpg');
 import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
@@ -156,7 +156,7 @@ export class TriviaBot implements ArenaSource {
         if (msgId === null) return;
         this.bot.api
           .editMessageText(this.chatId, msgId, `${header}
-🟢 Live: question ${i + 1}/${n}. Tap <b>Play now</b> to answer.`, {
+Live: question ${i + 1}/${n}. Tap <b>Play now</b> and lock it in.`, {
             parse_mode: 'HTML',
             reply_markup: kb,
             link_preview_options: { is_disabled: true },
@@ -166,7 +166,7 @@ export class TriviaBot implements ArenaSource {
       finish: () => {
         if (msgId === null) return;
         this.bot.api.editMessageText(this.chatId, msgId, `${header}
-🏁 Finished. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
+Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       },
     };
   }
@@ -237,7 +237,7 @@ export class TriviaBot implements ArenaSource {
     if (st.botIsAdmin) return;
     this.adminTipSent.add(id);
     this.store.setSetting(`adminTipShown:${id}`, '1');
-    await this.say(`💡 ${ADMIN_TIP}`).catch(() => undefined);
+    await this.say(`Heads up: ${ADMIN_TIP}`).catch(() => undefined);
   }
 
   /**
@@ -324,7 +324,7 @@ export class TriviaBot implements ArenaSource {
         this.store.setSetting(`pinTipShown:${chatId}`, '1');
         const msgId = opts.ctx?.message?.message_id;
         await this.bot.api
-          .sendMessage(chatId, `💡 ${PIN_RIGHTS_TIP}`, msgId ? { reply_parameters: { message_id: msgId, allow_sending_without_reply: true } } : {})
+          .sendMessage(chatId, `Heads up: ${PIN_RIGHTS_TIP}`, msgId ? { reply_parameters: { message_id: msgId, allow_sending_without_reply: true } } : {})
           .catch(() => undefined);
       }
       return res;
@@ -376,7 +376,7 @@ export class TriviaBot implements ArenaSource {
       const m = ctx.myChatMember.new_chat_member as BotMemberInfo;
       const st = setupStatus(ctx.chat.id, this.group.fromEnv(), m);
       if (st.botIsAdmin) {
-        if (this.adminTipSent.has(ctx.chat.id) || this.store.getSetting(`adminTipShown:${ctx.chat.id}`)) await this.say(`✅ Thanks, I'm an admin now.${st.canPin ? '' : ' Turn on "Pin messages" so I can pin Big Games.'}`).catch(() => undefined);
+        if (this.adminTipSent.has(ctx.chat.id) || this.store.getSetting(`adminTipShown:${ctx.chat.id}`)) await this.say(`Thanks, I'm an admin now.${st.canPin ? '' : ' Turn on "Pin messages" so I can pin Big Games.'}`).catch(() => undefined);
       } else {
         await this.maybeAdminTip(m);
       }
@@ -385,8 +385,9 @@ export class TriviaBot implements ArenaSource {
     b.command(['start', 'help'], async (ctx) =>
       ctx.reply(
         [
-          '<b>🏟️ Degen Arena · Trivia</b>',
-          'Skill trivia for this group. /rules for how it works and the entry line to paste.',
+          '<b>Degen Arena: Trivia</b>',
+          'Trivia for this group. Time to find out who is actually smart.',
+          '/rules for how it works and the entry line to paste.',
           this.playerCommands().map((c) => `/${c.command}`).join(' · '),
           'Admins: /settings',
           '',
@@ -439,7 +440,7 @@ export class TriviaBot implements ArenaSource {
       const short = poolShortfall(pool, s.bigMinMicro);
       return ctx.reply(
         [
-          `<b>🏆 Big Game pool:</b> ${money(pool, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}`,
+          `<b>Big Game pool:</b> ${money(pool, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}`,
           short > 0 ? `Needs ${money(short, this.config.token)} more. Sponsor with <code>/tip AMOUNT ${this.config.token} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)}</code>` : 'Ready!',
           `Prizes: ${splitsText(s.bigSplitsBps)}. ${FREE_TO_PLAY}`,
         ].join('\n'),
@@ -531,7 +532,7 @@ export class TriviaBot implements ArenaSource {
       const chatId = ctx.chat?.id;
       const last = chatId === undefined ? undefined : this.rulesPostedAt.get(chatId);
       if (chatId === undefined || (last !== undefined && Date.now() - last < RULES_BUTTON_COOLDOWN_MS)) {
-        return ctx.answerCallbackQuery({ text: 'Rules were just posted above ⬆️ (or type /rules).' });
+        return ctx.answerCallbackQuery({ text: 'Rules are right up there. Scroll up, or type /rules.' });
       }
       this.rulesPostedAt.set(chatId, Date.now());
       await ctx.answerCallbackQuery().catch(() => undefined);
@@ -579,7 +580,7 @@ export class TriviaBot implements ArenaSource {
       const rid = Number((ctx.match as RegExpMatchArray)[1]);
       if (!this.big || this.big.roundId !== rid) return ctx.answerCallbackQuery({ text: 'Joining is closed.' });
       const r = this.big.lobby.join(ctx.from.id, ctx.from.username);
-      const text = { joined: "You're in! Free to play. Good luck 🍀", already: "You're already in.", closed: 'Joining is closed.', no_username: 'Set a Telegram username to play.' }[r];
+      const text = { joined: "You're in. Free to play. Don't choke.", already: "You're already in. Relax.", closed: 'Joining is closed.', no_username: 'Set a Telegram username to play.' }[r];
       if (r === 'joined') this.store.touchPlayer(ctx.from.username!, ctx.from.id);
       return ctx.answerCallbackQuery({ text });
     });
@@ -633,8 +634,8 @@ export class TriviaBot implements ArenaSource {
     const pot = computePot(entrants, s.entryPriceMicro, s.cutBps);
     const pool = this.store.poolBalance();
     return [
-      `💰 Pot: ${money(pot.potMicro, t)} (${entrants} entrant${entrants === 1 ? '' : 's'}, starts at ${money(s.minPotMicro, t)})`,
-      `🏆 Big Game pool: ${money(pool, t)} / ${money(s.bigMinMicro, t)}`,
+      `Pot: ${money(pot.potMicro, t)} (${entrants} entrant${entrants === 1 ? '' : 's'}, starts at ${money(s.minPotMicro, t)})`,
+      `Big Game pool: ${money(pool, t)} / ${money(s.bigMinMicro, t)}`,
     ].join('\n');
   }
 
@@ -701,33 +702,33 @@ export class TriviaBot implements ArenaSource {
         const v = parseAmount(args);
         if (v === null || v <= 0) return 'Usage: /setprice 0.25';
         this.store.setSetting('entryPriceMicro', String(v));
-        return `Entry price set to ${formatAmount(v)} ${this.config.token} per entry.`;
+        return `Cost to play set to ${formatAmount(v)} ${this.config.token} per entry.`;
       }
       case 'min': {
         const v = parseAmount(args);
         if (v === null || v <= 0) return 'Usage: /setmin 1.00';
         this.store.setSetting('minPotMicro', String(v));
         this.scheduleAutoStart();
-        return `Minimum pot set to ${formatAmount(v)} ${this.config.token}.`;
+        return `Pot needed to start set to ${formatAmount(v)} ${this.config.token}.`;
       }
       case 'cut': {
         const v = percentToBps(args);
         if (v === null || v > 5000) return 'Usage: /setcut 5   (percent, 0-50)';
         this.store.setSetting('cutBps', String(v));
-        return `House cut set to ${args.replace(/%$/, '')}%.`;
+        return `Your cut set to ${args.replace(/%$/, '')}%.`;
       }
       case 'bigmin': {
         const v = parseAmount(args);
         if (v === null || v <= 0) return 'Usage: /setbigmin 50';
         this.store.setSetting('bigMinMicro', String(v));
         this.maybeTriggerBig();
-        return `Big Game minimum pool set to ${formatAmount(v)} ${this.config.token}.`;
+        return `Free game: sponsor pot to start set to ${formatAmount(v)} ${this.config.token}.`;
       }
       case 'countdown': {
         const m = Number(args);
         if (!Number.isInteger(m) || m < 1 || m > 120) return 'Usage: /setcountdown 10   (minutes, 1-120)';
         this.store.setSetting('bigCountdownMs', String(m * 60_000));
-        return `Big Game countdown set to ${m} minute${m === 1 ? '' : 's'}.`;
+        return `Free game: start delay set to ${m} minute${m === 1 ? '' : 's'}.`;
       }
       case 'topic': {
         const pick = paidTopicBank(this.bank, args);
@@ -739,7 +740,7 @@ export class TriviaBot implements ArenaSource {
         const v = parseSplits(args);
         if (!v) return 'Usage: /setbigsplit 60 30 10   (1-3 descending percents totalling 100)';
         this.store.setSetting('bigSplitsBps', JSON.stringify(v));
-        return `Big Game prizes: ${splitsText(v)}.`;
+        return `Free game: prize split set to ${splitsText(v)}.`;
       }
     }
   }
@@ -781,7 +782,7 @@ export class TriviaBot implements ArenaSource {
     }
     const kind = this.store.payouts(settled.roundId).find((p) => p.id === settled.id)?.kind;
     const verb = kind === 'refund' ? 'Refunded in the group' : 'Paid in the group';
-    const note = `✅ ${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`;
+    const note = `${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`;
     if (ctx && !this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
     if (this.groupId !== null) await this.say(note);
     else if (ctx && this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
@@ -797,7 +798,7 @@ export class TriviaBot implements ArenaSource {
       return;
     }
     if (out.status === 'entry') {
-      const t = `🎟 ${at(out.sender)} +${money(out.amountMicro, this.config.token)} → ${out.entries} entr${out.entries === 1 ? 'y' : 'ies'}.`;
+      const t = `Entry received: ${at(out.sender)} +${money(out.amountMicro, this.config.token)} = ${out.entries} entr${out.entries === 1 ? 'y' : 'ies'}. You're in.`;
       await reply(t);
       if (this.groupId !== null) await this.say(t);
       this.scheduleAutoStart();
@@ -808,7 +809,7 @@ export class TriviaBot implements ArenaSource {
         : out.ignoredTopic
           ? ` "${esc(out.ignoredTopic)}" is not a topic, so it was not added.`
           : '';
-      const t = `🏆 ${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.${topicNote}`;
+      const t = `${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.${topicNote}`;
       await reply(t);
       if (this.groupId !== null) await this.say(t);
       this.maybeTriggerBig();
@@ -826,7 +827,7 @@ export class TriviaBot implements ArenaSource {
     if (!s.autoStart || this.autoTimer || this.busy() || this.groupId === null) return;
     const n = this.store.entrants(s.entryPriceMicro).length;
     if (!paidRoundReady(n, s.entryPriceMicro, s.cutBps, s.minPotMicro)) return;
-    this.say(`⏳ Pot reached the minimum. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries!`, { reply_markup: this.entryKeyboard() }).catch(() => undefined);
+    this.say(`Pot's ready. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries.`, { reply_markup: this.entryKeyboard() }).catch(() => undefined);
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       const err = this.startPaidRound();
@@ -860,7 +861,7 @@ export class TriviaBot implements ArenaSource {
     }
     const link = this.linkConfig();
     const kb = link ? groupPlayKeyboard(link, roundId) : undefined;
-    const header = `<b>🎯 Round #${roundId} starting!</b>\nPot: ${money(pot.potMicro, this.config.token)} · Topic: ${esc(topic.label)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Only entrants can answer.`;
+    const header = `<b>Round #${roundId}. Phones down, brains on.</b>\nPot: ${money(pot.potMicro, this.config.token)} · Topic: ${esc(topic.label)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Entrants only.`;
     const progress = this.progressUpdater(header, kb);
     const game = new TriviaGame(
       this.bot.api,
@@ -873,7 +874,7 @@ export class TriviaBot implements ArenaSource {
       this.gameOptions({ playerIds: new Map(entrants.map((e) => [e.username.toLowerCase(), e.user_id])), onQuestion: progress.onQuestion }),
     );
     this.game = game;
-    const intro = kb ? `${header}\n▶️ Tap <b>Play now</b> to open the game. First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header;
+    const intro = kb ? `${header}\nTap <b>Play now</b> to open the game. First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header;
     this.say(intro, kb ? { reply_markup: kb } : {})
       .then((m) => {
         progress.setMessage(m.message_id);
@@ -968,9 +969,9 @@ export class TriviaBot implements ArenaSource {
       }
       for (const st of res.standings) this.store.setResult(roundId, st.username, st.score, st.totalMs);
       const alloc = allocatePrizes(res.standings, potMicro, [10000], this.s.payoutDecimals);
-      await this.say(leaderboardText(`🏁 Round #${roundId} results`, res.standings, res.questionCount));
+      await this.say(leaderboardText(`Round #${roundId} results`, res.standings, res.questionCount));
       if (!alloc.awards.length) {
-        await refund('Nobody answered correctly, so there is no winner. Entries are refunded.', 'nowinner');
+        await refund('Nobody got a single one right. Impressive, honestly. No winner, so entries are refunded.', 'nowinner');
         return;
       }
       this.store.tx(() => {
@@ -979,8 +980,9 @@ export class TriviaBot implements ArenaSource {
       });
       const winners = alloc.awards.map((a) => at(a.username)).join(', ');
       const tie = alloc.awards.length > 1 ? ` (exact tie, pot split ${alloc.awards.length} ways)` : '';
+      const brag = alloc.awards.length > 1 ? 'Great minds, same milliseconds.' : 'Smartest person in the room, apparently.';
       await this.say(
-        `🏆 Winner${alloc.awards.length > 1 ? 's' : ''}: ${winners}${tie}.\n\n${payoutBlock(roundId, alloc.awards, this.config.token, 'prize')}` +
+        `Winner${alloc.awards.length > 1 ? 's' : ''}: ${winners}${tie}. ${brag}\n\n${payoutBlock(roundId, alloc.awards, this.config.token, 'prize')}` +
           (alloc.remainderMicro > 0 ? `\n<i>Unallocated rounding: ${money(alloc.remainderMicro, this.config.token)} stays in the vault.</i>` : ''),
       );
     } finally {
@@ -1027,9 +1029,9 @@ export class TriviaBot implements ArenaSource {
     });
     const endsAt = Date.now() + s.bigCountdownMs;
     const lobby = new BigGameLobby();
-    const kb = new InlineKeyboard().text('🎮 Join free', `j:${roundId}`);
+    const kb = new InlineKeyboard().text('Join free', `j:${roundId}`);
     const lobbyLink = this.linkConfig();
-    if (lobbyLink) kb.row().url('▶️ Open Degen Arena', miniAppLink(lobbyLink, roundId));
+    if (lobbyLink) kb.row().url('Open Degen Arena', miniAppLink(lobbyLink, roundId));
     const render = () =>
       bigAnnouncementText({
         roundId,
@@ -1069,7 +1071,7 @@ export class TriviaBot implements ArenaSource {
 
     if (cancelled || st.lobby.count() === 0) {
       releasePool('cancelled');
-      if (!cancelled) await this.say('Nobody joined the Big Game, so the pool carries over to the next one.');
+      if (!cancelled) await this.say('Nobody joined the Big Game. Free money, zero takers. The pool carries over to the next one.');
       this.afterGame();
       return;
     }
@@ -1082,7 +1084,7 @@ export class TriviaBot implements ArenaSource {
     const questions = pickRound(st.topic.questions, s.questionsPerRound);
     const link = this.linkConfig();
     const kb = link ? groupPlayKeyboard(link, st.roundId) : undefined;
-    const header = `<b>🚨 Big Game #${st.roundId} is LIVE!</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`;
+    const header = `<b>Big Game #${st.roundId} is live.</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`;
     const progress = this.progressUpdater(header, kb);
     const game = new TriviaGame(
       this.bot.api,
@@ -1097,7 +1099,7 @@ export class TriviaBot implements ArenaSource {
     );
     this.game = game;
     const liveMsg = await this.say(
-      kb ? `${header}\n▶️ Tap <b>Play now</b> to open the game (anyone can join free). First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header,
+      kb ? `${header}\nTap <b>Play now</b> to open the game. Anyone can still join free. First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header,
       kb ? { reply_markup: kb } : {},
     );
     progress.setMessage(liveMsg.message_id);
@@ -1126,14 +1128,14 @@ export class TriviaBot implements ArenaSource {
         if (alloc.remainderMicro > 0) this.store.poolAdd(alloc.remainderMicro, 'unallocated', st.roundId);
         this.store.setRoundStatus(st.roundId, alloc.awards.length ? 'completed' : 'nowinner', true);
       });
-      await this.say(leaderboardText(`🏁 Big Game #${st.roundId} results`, res.standings, res.questionCount));
+      await this.say(leaderboardText(`Big Game #${st.roundId} results`, res.standings, res.questionCount));
       if (!alloc.awards.length) {
         await this.say('Nobody answered correctly, so the whole pool carries over to the next Big Game.');
         return;
       }
       const places = alloc.awards.map((a) => `#${a.place} ${at(a.username)}: ${money(a.amountMicro, this.config.token)}`).join('\n');
       await this.say(
-        `<b>🏆 Big Game winners</b>\n${places}\n\n${payoutBlock(st.roundId, alloc.awards, this.config.token, 'prize')}` +
+        `<b>Big Game winners</b>\n${places}\n\n${payoutBlock(st.roundId, alloc.awards, this.config.token, 'prize')}` +
           (alloc.remainderMicro > 0 ? `\n<i>${money(alloc.remainderMicro, this.config.token)} unallocated (rounding/unused places) returns to the pool.</i>` : ''),
       );
     } finally {

@@ -67,7 +67,7 @@ describe('settings callback data', () => {
   it('menu has all seven settings plus both cancels, and every button parses', () => {
     const b = buttons(menuKeyboard());
     const labels = b.map((x) => x.text).join('|');
-    for (const l of ['Entry price', 'Minimum pot', 'House cut', 'Topic', 'Big Game threshold', 'Big Game countdown', 'Big Game split', 'Cancel round', 'Cancel Big Game', 'Test round (free)']) {
+    for (const l of ['Cost to play', 'Pot needed to start', 'Your cut', 'Question topic', 'Free game: sponsor pot to start', 'Free game: start delay', 'Free game: prize split', 'Cancel round', 'Cancel Big Game', 'Test round (free)']) {
       expect(labels).toContain(l);
     }
     for (const x of b) expect(parseSettingsCallback(x.callback_data)).not.toBeNull();
@@ -100,7 +100,7 @@ describe('settings admin gating', () => {
   it('opening a setting shows the current value and asks for a reply', async () => {
     const d = deps(true);
     const r = await handleSettingsTap(d, 1, 'st:o:cut');
-    expect(r.text).toContain('House cut');
+    expect(r.text).toContain('Your cut');
     expect(r.text).toContain('5%');
     expect(r.prompt).toBe('cut');
     expect(d.apply).not.toHaveBeenCalled();
