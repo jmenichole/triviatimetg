@@ -24,6 +24,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
 };
 
 export const TEST_ROUND_LABEL = 'Test round (free)';
+export const DAD_LABEL = 'Start Degens Against Decency';
 
 export const CANCEL_LABELS: Record<CancelKind, string> = {
   round: 'Cancel round',
@@ -48,6 +49,7 @@ export type SettingsAction =
   | { type: 'askCancel'; kind: CancelKind }
   | { type: 'confirmCancel'; kind: CancelKind }
   | { type: 'testRound' }
+  | { type: 'dad' }
   | { type: 'dismiss' };
 
 export const SETTINGS_PREFIX = 'st:';
@@ -70,6 +72,8 @@ export function settingsCallbackData(a: SettingsAction): string {
       return 'st:x';
     case 'testRound':
       return 'st:t';
+    case 'dad':
+      return 'st:d';
   }
 }
 
@@ -86,6 +90,8 @@ export function parseSettingsCallback(data: string | undefined | null): Settings
       return parts.length === 2 ? { type: 'dismiss' } : null;
     case 't':
       return parts.length === 2 ? { type: 'testRound' } : null;
+    case 'd':
+      return parts.length === 2 ? { type: 'dad' } : null;
     case 'o':
       return parts.length === 3 && isKey(parts[2]) ? { type: 'open', key: parts[2] } : null;
     case 'p':
@@ -159,6 +165,7 @@ export function menuKeyboard(): InlineKeyboard {
   kb.text(CANCEL_LABELS.round, settingsCallbackData({ type: 'askCancel', kind: 'round' }));
   kb.text(CANCEL_LABELS.big, settingsCallbackData({ type: 'askCancel', kind: 'big' }));
   kb.row().text(TEST_ROUND_LABEL, settingsCallbackData({ type: 'testRound' }));
+  kb.row().text(DAD_LABEL, settingsCallbackData({ type: 'dad' }));
   kb.row().text('Close', settingsCallbackData({ type: 'dismiss' }));
   return kb;
 }
@@ -217,6 +224,8 @@ export interface SettingsDeps {
   cancel(kind: CancelKind): string;
   /** The same logic /testround runs: null when the free test round started, else why not. */
   startTest(): string | null;
+  /** The same logic /dad runs: null when the Degens Against Decency lobby opened, else why not. */
+  startDad?(): string | null;
   topics(): TopicChoice[];
 }
 
@@ -262,6 +271,11 @@ export async function handleSettingsTap(deps: SettingsDeps, userId: number | und
       const err = deps.startTest();
       if (err) return { toast: err.slice(0, 190) };
       return { toast: 'Test round started in the group.', close: true };
+    }
+    case 'dad': {
+      const err = deps.startDad ? deps.startDad() : 'Not available.';
+      if (err) return { toast: err.slice(0, 190) };
+      return { toast: 'Degens Against Decency lobby is up in the group.', close: true };
     }
     case 'confirmCancel': {
       const result = deps.cancel(action.kind);

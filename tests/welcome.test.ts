@@ -84,7 +84,7 @@ function setup(o: FakeOpts = {}) {
 describe('welcome copy', () => {
   it('is three short lines, says entry not buy-in', () => {
     const t = welcomeText(10);
-    expect(t).toBe('Degen Arena. Trivia for this group.\n1. Tap Play  2. Answer 10 quick questions  3. Most correct takes the pot\nFree Big Games too. /rules if you read instructions.');
+    expect(t).toBe('Degen Arena. Trivia for this group.\n1. Tap Play  2. Answer 10 quick questions  3. Most correct takes the pot\nTrivia for the pot, Degens Against Decency for free. /rules');
     expect(t.split('\n')).toHaveLength(3);
     expect(t.toLowerCase()).not.toContain('buy-in');
   });

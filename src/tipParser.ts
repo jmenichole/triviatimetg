@@ -14,12 +14,14 @@ export interface ParsedTip {
   token: string; // uppercase
   tagged: boolean; // message contained the Big Game tag
   topic?: string | null; // category named after the tag, if any
+  dadTagged?: boolean; // message contained the Degens Against Decency sponsor tag (and not the Big Game tag)
 }
 
 export interface ParseOptions {
   vaultUsername: string;
   token?: string; // default USDC
   tag?: string; // default #biggame
+  dadTag?: string; // Degens Against Decency sponsor tag, e.g. #dad. Unset: never matched.
 }
 
 const USER = '@([A-Za-z0-9_]{3,32})';
@@ -67,7 +69,7 @@ function tagBody(tag: string): string {
   return (tag.startsWith('#') ? tag.slice(1) : tag).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function hasTag(text: string, tag: string): boolean {
+export function hasTag(text: string, tag: string): boolean {
   const t = tagBody(tag);
   return new RegExp(`(^|[^A-Za-z0-9_])#${t}(?![A-Za-z0-9_])`, 'i').test(text);
 }
@@ -105,7 +107,8 @@ export function parseTipConfirmation(text: string, opts: ParseOptions): ParsedTi
     if (recipient !== vault) return null;
     if (sender === vault) return null; // vault paying out is not an entry
     const tagged = hasTag(clean, tag);
-    return { sender, recipient, amountMicro, token: tok, tagged, topic: tagged ? topicAfterTag(clean, tag) : null };
+    const dadTagged = !tagged && !!opts.dadTag && hasTag(clean, opts.dadTag);
+    return { sender, recipient, amountMicro, token: tok, tagged, topic: tagged ? topicAfterTag(clean, tag) : null, dadTagged };
   }
   return null;
 }
@@ -142,6 +145,7 @@ export interface ParsedTipCommand {
   token: string;
   tagged: boolean;
   topic: string | null;
+  dadTagged: boolean;
 }
 
 /**
@@ -167,7 +171,8 @@ export function parseTipCommand(text: string, opts: ParseOptions): ParsedTipComm
   if (amountMicro === null || amountMicro <= 0) return null;
   if (tok.toUpperCase() !== token || recipient.toLowerCase() !== vault) return null;
   const tagged = hasTag(clean, tag);
-  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged, topic: tagged ? topicAfterTag(clean, tag) : null };
+  const dadTagged = !tagged && !!opts.dadTag && hasTag(clean, opts.dadTag);
+  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged, topic: tagged ? topicAfterTag(clean, tag) : null, dadTagged };
 }
 
 /** Stable key used to make sure the same confirmation is never credited twice. */

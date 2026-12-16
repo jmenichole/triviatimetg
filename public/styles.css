@@ -68,3 +68,5 @@ body {
   font: inherit; font-weight: 700; padding: 14px 22px; width: 100%; margin: 6px 0 8px; cursor: pointer;
 }
 .foot { margin-top: 22px; }
+.scores { margin-top: 16px; line-height: 1.6; }
+.opt.entry .letter { background: var(--accent); color: var(--accent-text); }

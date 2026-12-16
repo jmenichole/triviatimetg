@@ -19,7 +19,7 @@ function files(dir: string, ext: RegExp): string[] {
 
 describe('copy voice', () => {
   it('has no emoji in source, Mini App, or README', () => {
-    const all = [...files('src', /\.ts$/), ...files('public', /\.(html|js|css)$/), 'README.md'];
+    const all = [...files('src', /\.ts$/), ...files('public', /\.(html|js|css)$/), 'README.md', 'data/dad-deck.json'];
     const hits = all.flatMap((f) =>
       readFileSync(f, 'utf8')
         .split('\n')
@@ -30,7 +30,7 @@ describe('copy voice', () => {
   });
 
   it('says entry, never buy-in, in player-facing files', () => {
-    for (const f of ['src/texts.ts', 'src/welcome.ts', 'src/settingsMenu.ts', 'src/testRound.ts', 'public/app.js', 'public/index.html']) {
+    for (const f of ['src/texts.ts', 'src/welcome.ts', 'src/settingsMenu.ts', 'src/testRound.ts', 'src/dadTexts.ts', 'data/dad-deck.json', 'public/app.js', 'public/index.html']) {
       expect(readFileSync(f, 'utf8')).not.toMatch(/buy[- ]?in|bought in/i);
     }
   });

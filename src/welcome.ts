@@ -20,7 +20,7 @@ export const CHAT_MODE_PLAY_TOAST = 'Rounds happen right here in the chat. Grab 
 
 /** Three short lines, plain text (no parse mode) so the pinned copy matches the marker exactly. */
 export function welcomeText(questions: number): string {
-  return [WELCOME_MARKER, `1. Tap Play  2. Answer ${questions} quick questions  3. Most correct takes the pot`, 'Free Big Games too. /rules if you read instructions.'].join('\n');
+  return [WELCOME_MARKER, `1. Tap Play  2. Answer ${questions} quick questions  3. Most correct takes the pot`, 'Trivia for the pot, Degens Against Decency for free. /rules'].join('\n');
 }
 
 /**

@@ -8,11 +8,17 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 import { join } from 'node:path';
 import { TriviaGame } from './game';
 import { validateInitData, ValidInitData } from './initData';
+import type { DadUser, DadView } from './dadGame';
 
 /** What the API needs from the bot: the live game (if any) and an optional upcoming game notice. */
 export interface ArenaSource {
   current(): TriviaGame | null;
   upcoming(): { title: string; startsInMs: number; free: boolean } | null;
+  /** Degens Against Decency (optional): the caller's private view, and their join / play / pick. */
+  dadView?(u: DadUser): DadView | null;
+  dadJoin?(u: DadUser): { ok: boolean; message: string };
+  dadPlay?(u: DadUser, gameId: number, round: number, cardId: string): { ok: boolean; code?: string; message: string };
+  dadPick?(u: DadUser, gameId: number, round: number, index: number): { ok: boolean; code?: string; message: string };
 }
 
 export interface WebServerOptions {
@@ -85,6 +91,8 @@ export function createWebServer(opts: WebServerOptions): Server {
     const game = opts.source.current();
     const user = { username: data.user.username, id: data.user.id };
     const me = { id: data.user.id, username: data.user.username ?? null, firstName: data.user.first_name ?? null };
+    const dad = opts.source.dadView ? opts.source.dadView(user) : null;
+    if (dad) return { me, game: null, upcoming: null, dad };
     if (!game || (!game.isRunning() && game.view(user).phase === 'done')) {
       return { me, game: null, upcoming: opts.source.upcoming() };
     }
@@ -126,6 +134,35 @@ export function createWebServer(opts: WebServerOptions): Server {
         const r = game.submit({ username: a.data.user.username, id: a.data.user.id }, qIndex, option);
         const status = r.ok ? 200 : r.code === 'not_player' || r.code === 'no_username' ? 403 : r.code === 'invalid' ? 400 : 409;
         return sendJson(res, status, { ...r, state: state(a.data) });
+      }
+      if (path.startsWith('/api/dad/') && req.method === 'POST') {
+        const src = opts.source;
+        const user = { username: a.data.user.username, id: a.data.user.id };
+        if (path === '/api/dad/join') {
+          if (!src.dadJoin) return sendJson(res, 404, { error: 'not_found' });
+          const r = src.dadJoin(user);
+          return sendJson(res, r.ok ? 200 : 409, { ...r, state: state(a.data) });
+        }
+        let body: { gameId?: unknown; round?: unknown; cardId?: unknown; entry?: unknown };
+        try {
+          body = JSON.parse((await readBody(req)) || '{}');
+        } catch {
+          return sendJson(res, 400, { error: 'bad_request' });
+        }
+        const gameId = Number(body.gameId);
+        const round = Number(body.round);
+        if (!Number.isInteger(gameId) || !Number.isInteger(round)) return sendJson(res, 400, { error: 'bad_request' });
+        if (path === '/api/dad/play' && src.dadPlay) {
+          if (typeof body.cardId !== 'string' || !/^a\d{1,5}$/.test(body.cardId)) return sendJson(res, 400, { error: 'bad_request' });
+          const r = src.dadPlay(user, gameId, round, body.cardId);
+          return sendJson(res, r.ok ? 200 : 409, { ...r, state: state(a.data) });
+        }
+        if (path === '/api/dad/pick' && src.dadPick) {
+          const entry = Number(body.entry);
+          if (!Number.isInteger(entry)) return sendJson(res, 400, { error: 'bad_request' });
+          const r = src.dadPick(user, gameId, round, entry);
+          return sendJson(res, r.ok ? 200 : 409, { ...r, state: state(a.data) });
+        }
       }
       return sendJson(res, 404, { error: 'not_found' });
     }
