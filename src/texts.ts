@@ -31,41 +31,85 @@ export function splitsText(bps: number[]): string {
   return bps.map((b, i) => `${names[i]} ${bpsToPercent(b)}%`).join(', ');
 }
 
-export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token' | 'bigGameTag'>): string {
-  const vault = c.vaultUsername || 'VAULT';
-  return [
-    '<b>Degen Arena: Trivia Rules</b>',
-    'Read these once. Then go embarrass your friends.',
-    '',
-    '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.',
-    '',
-    '<b>Paid rounds</b>',
-    `• Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Paste one line in this group:`,
-    `  <code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(c.token)} @${esc(vault)}</code>`,
-    '• That tip is your entry. The wallet bot’s confirmation in this group records it. One entry is used per round; extra credit carries over.',
-    `• Pot = all entries${s.cutBps > 0 ? ` minus a ${bpsToPercent(s.cutBps)}% house cut` : ' (no house cut)'}. A round starts once the pot reaches ${money(s.minPotMicro, c.token)}.`,
-    '• Entry rounds use general trivia, or one alternate topic an admin sets with /settopic.',
-    '',
-    '<b>Big Game (sponsored freeroll)</b>',
-    `• <b>${FREE_TO_PLAY}</b> Anyone in the group can join with the Join button.`,
-    `• Anyone can sponsor the prize pool by tipping the vault with <code>${esc(c.bigGameTag)}</code> in the tip. When the pool reaches ${money(s.bigMinMicro, c.token)}, a game is announced with a ${Math.round(s.bigCountdownMs / 60000)}-minute countdown.`,
-    '• Funders choose the topic by adding it to that tip, for example <code>#biggame Science</code>. Topics from every funder are combined. If nobody names one, the game is general trivia.',
-    '• Sponsor tips are donations to the prize pool only. They never buy entries, extra answers, or any advantage. Sponsors play free like everyone else.',
-    `• Prizes: ${splitsText(s.bigSplitsBps)}.`,
-    '',
-    '<b>How a game works</b>',
-    `• ${s.questionsPerRound} multiple-choice questions, ${Math.round(s.questionMs / 1000)} seconds each. Only players in the game can answer, one answer per question, first tap counts.`,
-    '• Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
-    '• If players are still tied to the millisecond, the prize is split evenly. You need at least one correct answer to win a prize.',
-    '• The winner is paid in the group from the vault account. The wallet bot’s confirmation in the group marks it paid. The winner does nothing after the round. The bot has no wallet. Telegram username required.',
-    '• A cancelled round, or a round nobody answers correctly, is refunded in the group the same way.',
+/** Collapsed-by-default detail (Telegram expandable blockquote, HTML parse mode). Cannot be nested. */
+export function more(lines: string[]): string {
+  return `<blockquote expandable>${lines.join('\n')}</blockquote>`;
+}
+
+/** The legal notice. Word for word; tests pin it. */
+export const ADULTS_ONLY =
+  '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.';
+
+/**
+ * /rules and the Rules button. A short summary, then one section per game: a header, at most three short
+ * visible lines, and the detail in a collapsed blockquote. `extraSections` (Degens Against Decency) go
+ * before "How it plays".
+ */
+export function rulesText(
+  s: Settings,
+  c: Pick<Config, 'vaultUsername' | 'token' | 'bigGameTag'>,
+  extraSections: string[] = [],
+): string {
+  const vault = esc(c.vaultUsername || 'VAULT');
+  const token = esc(c.token);
+  const summary = [
+    '<b>Degen Arena: Trivia</b>',
+    'Trivia for the chronically online. Most right answers wins, fastest time breaks ties.',
+    ADULTS_ONLY,
   ].join('\n');
+  const paid = [
+    '<b>Paid rounds</b>',
+    `Entry: ${money(s.entryPriceMicro, c.token)} = 1 entry. Paste in the group:`,
+    `<code>/tip ${formatAmount(s.entryPriceMicro)} ${token} @${vault}</code>`,
+    `Starts at a ${money(s.minPotMicro, c.token)} pot.`,
+    more([
+      'That tip is your entry. The bot credits it from the wallet bot’s confirmation in this group. Nothing else to do.',
+      'One entry is used per round; extra credit carries over. /balance shows yours.',
+      `Pot = all entries${s.cutBps > 0 ? ` minus a ${bpsToPercent(s.cutBps)}% house cut` : ' (no house cut)'}. A round starts once the pot reaches ${money(s.minPotMicro, c.token)}.`,
+      'Entry rounds use general trivia, or one alternate topic an admin sets with /settopic.',
+      'Cancelled round, or nobody gets one right: entries are refunded in the group.',
+    ]),
+  ].join('\n');
+  const big = [
+    '<b>Big Game (free)</b>',
+    `<b>${FREE_TO_PLAY}</b> Sponsors pay. You play.`,
+    more([
+      `Anyone can sponsor the prize pool by tipping the vault with <code>${esc(c.bigGameTag)}</code> in the tip:`,
+      `<code>/tip AMOUNT ${token} @${vault} ${esc(c.bigGameTag)}</code>`,
+      `When the pool reaches ${money(s.bigMinMicro, c.token)}, a game is announced with a ${Math.round(s.bigCountdownMs / 60000)}-minute countdown. Anyone in the group can join with the Join button.`,
+      `Funders choose the topic by adding it to that tip, for example <code>${esc(c.bigGameTag)} Science</code>. Topics from every funder are combined. If nobody names one, the game is general trivia.`,
+      'Sponsor tips are donations to the prize pool only. They never buy entries, extra answers, or any advantage. Sponsors play free like everyone else.',
+      `Prizes: ${splitsText(s.bigSplitsBps)}.`,
+      'No winner, or cancelled: the pool carries over to the next Big Game.',
+    ]),
+  ].join('\n');
+  const how = [
+    '<b>How it plays</b>',
+    `${s.questionsPerRound} questions, ${Math.round(s.questionMs / 1000)}s each. First tap counts. Exact ties split.`,
+    more([
+      'Only players in the game can answer, one answer per question, first tap counts.',
+      'Score = correct answers. Ties are broken by total answer time (fastest wins; an unanswered question counts as the full timer).',
+      'If players are still tied to the millisecond, the prize is split evenly. You need at least one correct answer to win a prize.',
+      'The winner is paid in the group from the vault account. The wallet bot’s confirmation in the group marks it paid. The winner does nothing after the round. The bot has no wallet. Telegram username required.',
+    ]),
+  ].join('\n');
+  return [summary, paid, big, ...extraSections, how].join('\n\n');
+}
+
+/** Visible part of a rules message: blockquotes removed, tags stripped, entities decoded. For tests. */
+export function visibleText(html: string): string {
+  return html
+    .replace(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 }
 
 export function potText(p: PotBreakdown, s: Settings, entrants: string[], token: string, autoStart: boolean): string {
   const lines = [
     `<b>Pot:</b> ${money(p.potMicro, token)}${p.cutMicro > 0 ? ` (gross ${money(p.grossMicro, token)}, house cut ${money(p.cutMicro, token)})` : ''}`,
-    `<b>Entrants (${entrants.length}):</b> ${entrants.length ? entrants.map(at).join(', ') : 'none yet'}`,
+    `<b>Entrants (${entrants.length}):</b> ${entrants.length ? entrants.map(at).join(', ') : 'nobody yet'}`,
     `Minimum to start: ${money(s.minPotMicro, token)}${p.potMicro >= s.minPotMicro && p.entrants > 0 ? ' (ready)' : ''}`,
     `Entry: ${money(s.entryPriceMicro, token)}. ${autoStart ? 'Auto start is on.' : 'An admin starts the round with /startround.'}`,
   ];
@@ -83,14 +127,15 @@ export function bigAnnouncementText(opts: {
   topic?: string;
 }): string {
   const lines = [
-    '<b>BIG GAME INCOMING</b>',
-    'Free money for whoever paid attention in school.',
+    '<b>Big Game incoming</b>',
+    'Free money. The chronically online may now sweat.',
     '',
     `<b>Prize pool: ${money(opts.poolMicro, opts.token)}</b> (${splitsText(opts.splitsBps)})`,
   ];
   if (opts.topic) lines.push(`Topic: <b>${esc(opts.topic)}</b>`);
   lines.push(
-    `<b>${FREE_TO_PLAY}</b> Tap Join to play. Anyone in the group can join.`,
+    `<b>${FREE_TO_PLAY}</b>`,
+    'Tap Join. Anyone in the group can play.',
     '',
     `Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
     `Joined: ${opts.joined}`,

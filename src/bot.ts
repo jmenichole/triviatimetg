@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import type { BotCommand } from 'grammy/types';
 
-export const SHORT_DESCRIPTION = 'Trivia for your group chat. Outplay the room, take the pot. Free Big Games too. No luck, no excuses.';
+export const SHORT_DESCRIPTION = 'Trivia for your group chat. Most right answers wins, fastest time breaks ties. Free Big Games too. 18+.';
 export const LONG_DESCRIPTION =
-  'Degen Arena: trivia for group chats that think they are smarter than they are. Most correct answers wins. Fastest breaks ties. Zero luck involved. Play entry rounds for the pot, jump into free Big Games (free to play, no purchase necessary), or sponsor one and watch your friends fight over it.';
+  'Degen Arena: trivia for the chronically online. Most right answers wins, fastest time breaks ties. Paid pots, free Big Games, and Degens Against Decency. Free games: free to play, no purchase necessary. 18+.';
 const LOGO_PATH = join(__dirname, '..', 'assets', 'logo.jpg');
 import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
@@ -401,8 +401,8 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       ctx.reply(
         [
           '<b>Degen Arena: Trivia</b>',
-          'Trivia for this group. Time to find out who is actually smart.',
-          '/rules for how it works and the entry line to paste.',
+          'Trivia for this group. Settles who is actually smart.',
+          '/rules: how it works, plus the entry line.',
           this.playerCommands().map((c) => `/${c.command}`).join(' · '),
           'Admins: /settings',
           `Trivia for the pot, ${DAD_NAME} for free.`,
@@ -457,7 +457,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       return ctx.reply(
         [
           `<b>Big Game pool:</b> ${money(pool, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}`,
-          short > 0 ? `Needs ${money(short, this.config.token)} more. Sponsor with <code>/tip AMOUNT ${this.config.token} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)}</code>` : 'Ready!',
+          short > 0 ? `Needs ${money(short, this.config.token)} more. Sponsor with <code>/tip AMOUNT ${this.config.token} @${esc(this.config.vaultUsername)} ${esc(this.config.bigGameTag)}</code>` : 'Ready.',
           `Prizes: ${splitsText(s.bigSplitsBps)}. ${FREE_TO_PLAY}`,
         ].join('\n'),
         { parse_mode: 'HTML' },
@@ -873,13 +873,15 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
 
   /** Trivia rules plus the Degens Against Decency block (with the current sponsored prize). */
   private fullRules(): string {
-    return `${rulesText(this.s, this.config)}\n\n${dadRulesBlock({
-      target: this.dadTarget(),
-      poolMicro: this.store.dadPoolBalance(),
-      token: this.config.token,
-      vaultUsername: this.config.vaultUsername,
-      dadTag: this.config.dadTag,
-    })}`;
+    return rulesText(this.s, this.config, [
+      dadRulesBlock({
+        target: this.dadTarget(),
+        poolMicro: this.store.dadPoolBalance(),
+        token: this.config.token,
+        vaultUsername: this.config.vaultUsername,
+        dadTag: this.config.dadTag,
+      }),
+    ]);
   }
 
   private dadTarget(): number {
@@ -1131,7 +1133,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       const alloc = allocatePrizes(res.standings, potMicro, [10000], this.s.payoutDecimals);
       await this.say(leaderboardText(`Round #${roundId} results`, res.standings, res.questionCount));
       if (!alloc.awards.length) {
-        await refund('Nobody got a single one right. Impressive, honestly. No winner, so entries are refunded.', 'nowinner');
+        await refund('Nobody got a single one right. All that screen time and not one point on the board. No winner, so entries are refunded.', 'nowinner');
         return;
       }
       this.store.tx(() => {
@@ -1231,7 +1233,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
 
     if (cancelled || st.lobby.count() === 0) {
       releasePool('cancelled');
-      if (!cancelled) await this.say('Nobody joined the Big Game. Free money, zero takers. The pool carries over to the next one.');
+      if (!cancelled) await this.say('Nobody joined the Big Game. Free money, zero takers. The pool carries over.');
       this.afterGame();
       return;
     }
@@ -1290,7 +1292,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       });
       await this.say(leaderboardText(`Big Game #${st.roundId} results`, res.standings, res.questionCount));
       if (!alloc.awards.length) {
-        await this.say('Nobody answered correctly, so the whole pool carries over to the next Big Game.');
+        await this.say('Nobody got one right. The whole pool carries over to the next Big Game.');
         return;
       }
       const places = alloc.awards.map((a) => `#${a.place} ${at(a.username)}: ${money(a.amountMicro, this.config.token)}`).join('\n');
@@ -1328,8 +1330,8 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     await this.bot.api.setMyDefaultAdministratorRights({ rights: DEFAULT_GROUP_ADMIN_RIGHTS }).catch(() => undefined);
     // Keep the bot's public profile in sync with the brand.
     await this.bot.api.setMyName('Degen Arena').catch(() => undefined);
-    await this.bot.api.setMyShortDescription(SHORT_DESCRIPTION).catch(() => undefined);
-    await this.bot.api.setMyDescription(LONG_DESCRIPTION).catch(() => undefined);
+    await this.bot.api.setMyShortDescription(SHORT_DESCRIPTION).catch((e) => console.warn('Could not set the short description:', (e as Error).message));
+    await this.bot.api.setMyDescription(LONG_DESCRIPTION).catch((e) => console.warn('Could not set the description:', (e as Error).message));
     await this.ensureProfilePhoto();
     await this.bot.init(); // fetches the bot username used in t.me Mini App links
     if (this.config.publicUrl) {

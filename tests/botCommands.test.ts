@@ -70,7 +70,8 @@ describe('hidden commands still work when typed', () => {
     await t.say(PLAYER, '/chatid');
     expect(t.lastText()).toContain('Chat ID');
     await t.say(PLAYER, '/rules');
-    expect(t.lastText()).toContain('Rules');
+    expect(t.lastText()).toContain('<b>How it plays</b>');
+    expect(t.lastText()).toContain('<blockquote expandable>');
     expect(t.lastText()).toContain('Big Game pool:'); // footer
     await t.say(PLAYER, '/play');
     expect(t.lastText()).toContain('Pot:');
