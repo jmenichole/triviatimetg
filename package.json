@@ -1,8 +1,8 @@
 {
-  "name": "trivia-time",
+  "name": "degen-arena",
   "version": "1.0.0",
   "private": true,
-  "description": "Trivia Time: a Telegram skill-trivia bot with Cwallet tip entries and free Big Game freerolls.",
+  "description": "Degen Arena: Telegram skill games (trivia first) with Cwallet tip entries and free Big Game freerolls.",
   "license": "UNLICENSED",
   "author": "Jamie Vargas",
   "main": "dist/index.js",

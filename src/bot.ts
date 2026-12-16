@@ -89,7 +89,7 @@ export class TriviaBot {
     b.command(['start', 'help'], (ctx) =>
       ctx.reply(
         [
-          '<b>🎯 Trivia Time</b>',
+          '<b>🏟️ Degen Arena · Trivia</b>',
           'Skill trivia for this group. /rules for how it works.',
           'Paste one entry line in the group. /pot has it. The wallet confirmation there is the buy-in.',
           '/pot · /balance · /bigpool · /topics',
@@ -599,7 +599,7 @@ export class TriviaBot {
 
   async start(): Promise<void> {
     await this.bot.api.setMyCommands([
-      { command: 'rules', description: 'How Trivia Time works' },
+      { command: 'rules', description: 'How Degen Arena works' },
       { command: 'pot', description: 'Current pot and entrants' },
       { command: 'balance', description: 'Your entries' },
       { command: 'bigpool', description: 'Big Game sponsor pool' },
@@ -608,7 +608,7 @@ export class TriviaBot {
     ]);
     const notes = this.recover();
     if (notes.length && this.config.groupChatId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
-    void this.bot.start({ allowed_updates: ['message', 'callback_query'], onStart: (me) => console.log(`Trivia Time running as @${me.username}`) });
+    void this.bot.start({ allowed_updates: ['message', 'callback_query'], onStart: (me) => console.log(`Degen Arena running as @${me.username}`) });
     setTimeout(() => {
       this.maybeTriggerBig();
       this.scheduleAutoStart();

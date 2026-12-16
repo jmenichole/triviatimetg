@@ -34,7 +34,7 @@ export function splitsText(bps: number[]): string {
 export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token' | 'bigGameTag'>): string {
   const vault = c.vaultUsername || 'VAULT';
   return [
-    '<b>🎯 Trivia Time: Rules</b>',
+    '<b>🏟️ Degen Arena: Trivia Rules</b>',
     '',
     '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.',
     '',
