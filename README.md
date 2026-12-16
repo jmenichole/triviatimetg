@@ -20,21 +20,26 @@ Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
 ## Setup
 
-### 1. Create the bot (BotFather)
-1. Open **@BotFather** → `/newbot` → pick a name ("Degen Arena") and a username. Copy the token.
-2. `/setprivacy` → choose your bot → **Disable**. The bot has to see players' `/tip ... #biggame` commands and forwarded confirmations in the group. You can also make it a group admin instead.
-3. Optional: `/setjoingroups` → Enable.
+Four steps. The bot configures the rest itself.
 
-### 2. Set up the group
-1. Add **@cctip_bot** to the group (Cwallet's tip bot) and make sure tipping works there.
-2. Add your Degen Arena bot. Make it an **admin with "Pin messages"** so Big Game announcements can be pinned.
-3. In the group, send `/chatid` and put the number in `GROUP_CHAT_ID`.
-4. The **vault** is the Cwallet/Telegram account that receives tips (`VAULT_USERNAME`). The admin pays winners from it.
-5. Get your numeric Telegram user ID (for example from @userinfobot) and put it in `ADMIN_IDS`.
+1. **Create the bot.** Open **@BotFather** → `/newbot` → pick any name and a username. Copy the token. Nothing else in BotFather is needed: on start the bot sets its own name, descriptions, command lists (a public one, and a longer one for group admins) and the admin rights it asks for when added to a group.
+2. **Set two variables:** `BOT_TOKEN` and `VAULT_USERNAME` (the Cwallet/Telegram account that receives tips; the admin pays winners from it).
+3. **Deploy** (see Deploy below), or run it locally.
+4. **Add the bot to your group as an admin.** The admin rights it needs (pin messages, delete messages, manage chat) are pre-filled. Make sure **@cctip_bot** is in the group too.
 
-### 3. Configure
+Done. When the bot is added (or sees its first group message) it adopts that group as the game group, saves it, and posts "Degen Arena is set up here". It is then locked to that one group and politely declines others. The group's Telegram admins are the bot's admins. `/help` shows the setup status: group set, bot is admin, can pin.
+
+If you add it without admin rights it posts a one-time tip asking to be made admin. Admin matters: Telegram only lets a bot in privacy mode see commands, so as a plain member it misses players' `/tip ... #biggame` commands and the wallet bot's confirmations, and it cannot pin Big Games. (Privacy mode cannot be changed through the Bot API. Making the bot an admin is the simple fix; `/setprivacy` → Disable in BotFather also works.)
+
+**Optional overrides**
+
+- `GROUP_CHAT_ID`: pin the game group by ID instead of adopting one (`/chatid` in the group shows it). Always wins over the adopted group.
+- `ADMIN_IDS`: extra admins by numeric Telegram user ID, added on top of the group's admins. When set, the bot also adopts only a group where one of these users is an admin, so nobody else can claim it first.
+- If the database is not on a persistent volume it resets on restart. The bot then re-adopts the group from the next message or member update there; set `GROUP_CHAT_ID` to skip that.
+
+### Configure
 ```bash
-cp .env.example .env    # then fill in BOT_TOKEN, GROUP_CHAT_ID, ADMIN_IDS, VAULT_USERNAME
+cp .env.example .env    # fill in BOT_TOKEN and VAULT_USERNAME
 ```
 Never commit `.env`.
 
@@ -57,7 +62,7 @@ Never commit `.env`.
 
 Admin commands save price, minimum, cut, Big Game minimum, countdown and splits in the database. Saved values override the env defaults.
 
-### 4. Run locally
+### Run locally
 ```bash
 npm install
 npm test
@@ -73,7 +78,7 @@ The bot uses **long polling**, so it needs no public port. Mount a volume for th
 
 ### Northflank
 1. Push the repo to GitHub (see below) and create a **Deployment service** from it with **Dockerfile** build.
-2. Add the env vars from `.env.example` as secrets (`BOT_TOKEN`, `GROUP_CHAT_ID`, `ADMIN_IDS`, `VAULT_USERNAME`, …).
+2. Add `BOT_TOKEN` and `VAULT_USERNAME` as secrets (plus any optional vars from `.env.example`).
 3. Add a **volume** mounted at `/var/lib/trivia`. The image sets `DB_PATH=/var/lib/trivia/trivia.db`.
 4. Run **1 instance** only. Two pollers on one token conflict, and game state lives in memory.
 
@@ -82,7 +87,7 @@ The bot uses **long polling**, so it needs no public port. Mount a volume for th
 cp fly.toml.example fly.toml        # set your app name
 fly launch --no-deploy --copy-config
 fly volumes create trivia_data --size 1
-fly secrets set BOT_TOKEN=... GROUP_CHAT_ID=... ADMIN_IDS=... VAULT_USERNAME=...
+fly secrets set BOT_TOKEN=... VAULT_USERNAME=...
 fly deploy
 fly scale count 1
 ```
@@ -114,7 +119,7 @@ fly scale count 1
 ### Commands
 **Everyone:** `/rules` `/pot` `/balance` `/bigpool` `/topics` `/chatid` `/help`
 
-**Admins (`ADMIN_IDS`):**
+**Admins (the game group's Telegram admins, plus `ADMIN_IDS` if set):**
 | Command | Does |
 |---|---|
 | `/startround` | Start a paid round (pot must meet the minimum) |
@@ -146,6 +151,7 @@ src/
   bigGame.ts      sponsor-pool threshold, free-join lobby
   db.ts           SQLite schema and queries
   config.ts       env loading and defaults
+  groupSetup.ts   self-configuration: adopt/lock the game group, admins from the group, setup status
   questions.ts    question bank loading and shuffling
   topics.ts       general trivia vs an alternate topic, and funder topics
   autopay.ts      match a vault /tip to a pending prize or refund

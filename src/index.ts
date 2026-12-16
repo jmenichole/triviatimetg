@@ -9,8 +9,6 @@ import { loadQuestions } from './questions';
 async function main(): Promise<void> {
   const config = loadConfig();
   if (!config.vaultUsername) throw new Error('VAULT_USERNAME is required');
-  if (config.groupChatId === null) console.warn('GROUP_CHAT_ID is not set: only /chatid, /rules and /help will work until it is.');
-  if (config.adminIds.size === 0) console.warn('ADMIN_IDS is empty: nobody can run admin commands.');
   const bank = loadQuestions(config.questionsPath);
   const store = Store.open(config.dbPath);
   const app = new TriviaBot(config, store, bank);

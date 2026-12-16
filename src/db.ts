@@ -128,6 +128,10 @@ export class Store {
     this.db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value);
   }
 
+  deleteSetting(key: string): void {
+    this.db.prepare('DELETE FROM settings WHERE key = ?').run(key);
+  }
+
   settings(defaults: Settings): Settings {
     const n = (k: string, d: number) => {
       const v = this.getSetting(k);
