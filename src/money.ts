@@ -5,7 +5,8 @@ export const MICRO = 1_000_000;
 
 /** Parse a decimal amount string ("0.25", "1,000.5", "50") into micro-units. Returns null if invalid. */
 export function parseAmount(input: string): number | null {
-  const cleaned = input.trim().replace(/,/g, '');
+  let cleaned = input.trim().replace(/,/g, '');
+  if (cleaned.startsWith('.')) cleaned = '0' + cleaned; // accept ".50"
   const m = /^(\d{1,12})(?:\.(\d+))?$/.exec(cleaned);
   if (!m) return null;
   const whole = Number(m[1]);
