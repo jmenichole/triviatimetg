@@ -29,9 +29,21 @@ import {
   setupStatus,
   setupStatusText,
 } from './groupSetup';
-import { formatAmount, parseAmount, percentToBps } from './money';
+import { bpsToPercent, formatAmount, parseAmount, percentToBps } from './money';
 import { allocatePrizes, computePot, entriesFor, paidRoundReady, parseSplits } from './pot';
 import { pickRound, Question } from './questions';
+import {
+  CancelKind,
+  handleSettingsReply,
+  handleSettingsTap,
+  menuKeyboard,
+  menuText,
+  PendingPrompts,
+  SETTING_HINTS,
+  SETTING_LABELS,
+  SettingKey,
+  SettingsDeps,
+} from './settingsMenu';
 import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
 import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
 import { applyTip } from './tipLedger';
@@ -51,6 +63,22 @@ interface BigLobbyState {
   end: NodeJS.Timeout;
 }
 
+/** Player menu (default scope). Mini App on: play, rules, balance. Off: rules, balance, pot. */
+export function playerCommandList(miniApp: boolean): BotCommand[] {
+  const rules = { command: 'rules', description: 'How Degen Arena works' };
+  const balance = { command: 'balance', description: 'Your entries' };
+  if (miniApp) return [{ command: 'play', description: 'Play, plus the pot and Big Game pool' }, rules, balance];
+  return [rules, balance, { command: 'pot', description: 'Current pot and entrants' }];
+}
+
+/** Added on top of the player menu for group admins (all_chat_administrators scope). */
+export const ADMIN_MENU_EXTRA: BotCommand[] = [
+  { command: 'startround', description: 'Admin: start a paid round' },
+  { command: 'pending', description: 'Admin: unpaid payout lines' },
+  { command: 'markpaid', description: 'Admin: mark a round paid' },
+  { command: 'settings', description: 'Admin: prices, topic, Big Game, cancel' },
+];
+
 export class TriviaBot implements ArenaSource {
   readonly bot: Bot;
   private game: TriviaGame | null = null;
@@ -62,6 +90,8 @@ export class TriviaBot implements ArenaSource {
   /** Chats already told about the group lock or the admin tip in this process (no spam). */
   private lockNoticeSent = new Set<number>();
   private adminTipSent = new Set<number>();
+  /** Admins asked by /settings to reply with a new value. */
+  private readonly prompts = new PendingPrompts();
 
   constructor(
     private readonly config: Config,
@@ -297,10 +327,9 @@ export class TriviaBot implements ArenaSource {
       ctx.reply(
         [
           '<b>🏟️ Degen Arena · Trivia</b>',
-          'Skill trivia for this group. /rules for how it works.',
-          'Paste one entry line in the group. /pot has it. The wallet confirmation there is your entry.',
-          '/pot · /balance · /bigpool · /topics' + (this.miniApp ? ' · /play' : ''),
-          'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /settopic /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
+          'Skill trivia for this group. /rules for how it works and the entry line to paste.',
+          this.playerCommands().map((c) => `/${c.command}`).join(' · '),
+          'Admins: /settings',
           '',
           await this.setupText(),
         ].join('\n'),
@@ -308,7 +337,9 @@ export class TriviaBot implements ArenaSource {
       ),
     );
     b.command('chatid', (ctx) => ctx.reply(`Chat ID: <code>${ctx.chat.id}</code>`, { parse_mode: 'HTML' }));
-    b.command('rules', (ctx) => ctx.reply(rulesText(this.s, this.config), { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }));
+    b.command('rules', (ctx) =>
+      ctx.reply(`${rulesText(this.s, this.config)}\n\n${this.statusLine()}`, { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
+    );
 
     b.command('pot', (ctx) => {
       const s = this.s;
@@ -334,12 +365,13 @@ export class TriviaBot implements ArenaSource {
 
     b.command('play', (ctx) => {
       const link = this.linkConfig();
-      if (!link || !this.config.publicUrl) return ctx.reply('Rounds are answered right here in the chat when they start.');
+      const status = this.statusLine();
+      if (!link || !this.config.publicUrl) return ctx.reply(`Rounds are answered right here in the chat when they start.\n\n${status}`, { parse_mode: 'HTML' });
       const live = this.game?.isRunning() ? ` ${esc(this.game.title)} is live now.` : '';
       if (ctx.chat?.type === 'private') {
-        return ctx.reply(`Open Degen Arena to play.${live}`, { parse_mode: 'HTML', reply_markup: privatePlayKeyboard(this.config.publicUrl) });
+        return ctx.reply(`Open Degen Arena to play.${live}\n\n${status}`, { parse_mode: 'HTML', reply_markup: privatePlayKeyboard(this.config.publicUrl) });
       }
-      return ctx.reply(`Open Degen Arena to play.${live}`, { parse_mode: 'HTML', reply_markup: groupPlayKeyboard(link, this.game?.roundId ?? null) });
+      return ctx.reply(`Open Degen Arena to play.${live}\n\n${status}`, { parse_mode: 'HTML', reply_markup: groupPlayKeyboard(link, this.game?.roundId ?? null) });
     });
 
     b.command('bigpool', (ctx) => {
@@ -369,23 +401,11 @@ export class TriviaBot implements ArenaSource {
       if (err) return ctx.reply(err);
     });
 
-    admin('cancelround', (ctx) => {
-      if (!this.game || !this.game.isRunning() || this.game.title.startsWith('Big Game')) return ctx.reply('No paid round is running. (Use /cancelbig for a Big Game.)');
-      this.game.cancel();
-      return ctx.reply('Cancelling the round. Refund lines will follow.');
-    });
+    admin('cancelround', (ctx) => ctx.reply(this.cancelGame('round')));
 
-    admin('cancelbig', (ctx) => {
-      if (this.big) {
-        this.endBigLobby(true).catch((e) => console.error(e));
-        return ctx.reply('Big Game countdown cancelled. The pool stays for the next one.');
-      }
-      if (this.game?.isRunning() && this.game.title.startsWith('Big Game')) {
-        this.game.cancel();
-        return ctx.reply('Cancelling the Big Game. The pool stays for the next one.');
-      }
-      return ctx.reply('No Big Game in progress.');
-    });
+    admin('cancelbig', (ctx) => ctx.reply(this.cancelGame('big')));
+
+    admin('settings', (ctx) => ctx.reply(menuText(), { parse_mode: 'HTML', reply_markup: menuKeyboard() }));
 
     admin('markpaid', (ctx, args) => {
       const id = Number(args.replace('#', ''));
@@ -404,56 +424,13 @@ export class TriviaBot implements ArenaSource {
       );
     });
 
-    admin('setprice', (ctx, args) => {
-      const v = parseAmount(args);
-      if (v === null || v <= 0) return ctx.reply('Usage: /setprice 0.25');
-      this.store.setSetting('entryPriceMicro', String(v));
-      return ctx.reply(`Entry price set to ${formatAmount(v)} ${this.config.token} per entry.`);
-    });
-
-    admin('setmin', (ctx, args) => {
-      const v = parseAmount(args);
-      if (v === null || v <= 0) return ctx.reply('Usage: /setmin 1.00');
-      this.store.setSetting('minPotMicro', String(v));
-      this.scheduleAutoStart();
-      return ctx.reply(`Minimum pot set to ${formatAmount(v)} ${this.config.token}.`);
-    });
-
-    admin('setcut', (ctx, args) => {
-      const v = percentToBps(args);
-      if (v === null || v > 5000) return ctx.reply('Usage: /setcut 5   (percent, 0-50)');
-      this.store.setSetting('cutBps', String(v));
-      return ctx.reply(`House cut set to ${args.replace(/%$/, '')}%.`);
-    });
-
-    admin('setbigmin', (ctx, args) => {
-      const v = parseAmount(args);
-      if (v === null || v <= 0) return ctx.reply('Usage: /setbigmin 50');
-      this.store.setSetting('bigMinMicro', String(v));
-      this.maybeTriggerBig();
-      return ctx.reply(`Big Game minimum pool set to ${formatAmount(v)} ${this.config.token}.`);
-    });
-
-    admin('setcountdown', (ctx, args) => {
-      const m = Number(args);
-      if (!Number.isInteger(m) || m < 1 || m > 120) return ctx.reply('Usage: /setcountdown 10   (minutes, 1-120)');
-      this.store.setSetting('bigCountdownMs', String(m * 60_000));
-      return ctx.reply(`Big Game countdown set to ${m} minute${m === 1 ? '' : 's'}.`);
-    });
-
-    admin('settopic', (ctx, args) => {
-      const pick = paidTopicBank(this.bank, args);
-      if (!pick) return ctx.reply(`Unknown topic. Use general, or one of: ${this.topicNames()}.`);
-      this.store.setSetting('paidTopic', pick.key);
-      return ctx.reply(pick.key === 'general' ? 'Paid rounds use general trivia.' : `Paid rounds use ${pick.label} (${pick.questions.length} in the bank).`);
-    });
-
-    admin('setbigsplit', (ctx, args) => {
-      const v = parseSplits(args);
-      if (!v) return ctx.reply('Usage: /setbigsplit 60 30 10   (1-3 descending percents totalling 100)');
-      this.store.setSetting('bigSplitsBps', JSON.stringify(v));
-      return ctx.reply(`Big Game prizes: ${splitsText(v)}.`);
-    });
+    admin('setprice', (ctx, args) => ctx.reply(this.applySetting('price', args)));
+    admin('setmin', (ctx, args) => ctx.reply(this.applySetting('min', args)));
+    admin('setcut', (ctx, args) => ctx.reply(this.applySetting('cut', args)));
+    admin('setbigmin', (ctx, args) => ctx.reply(this.applySetting('bigmin', args)));
+    admin('setcountdown', (ctx, args) => ctx.reply(this.applySetting('countdown', args)));
+    admin('settopic', (ctx, args) => ctx.reply(this.applySetting('topic', args)));
+    admin('setbigsplit', (ctx, args) => ctx.reply(this.applySetting('bigsplit', args)));
 
     // Manual fallback when a confirmation cannot be forwarded: /credit @user 0.50 [#biggame]
     admin('credit', async (ctx, args) => {
@@ -474,6 +451,42 @@ export class TriviaBot implements ArenaSource {
       const [, rid, q, opt] = ctx.match as RegExpMatchArray;
       if (!this.game || this.game.roundId !== Number(rid)) return ctx.answerCallbackQuery({ text: 'This game is over.' });
       return ctx.answerCallbackQuery({ text: this.game.answer(ctx.from.username, Number(q), Number(opt)) });
+    });
+
+    b.callbackQuery(/^st:/, async (ctx) => {
+      const r = await handleSettingsTap(this.settingsDeps(), ctx.from.id, ctx.callbackQuery.data);
+      await ctx.answerCallbackQuery(r.toast ? { text: r.toast } : {}).catch(() => undefined);
+      if (r.close) {
+        await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => undefined);
+        return;
+      }
+      if (r.text) await ctx.editMessageText(r.text, { parse_mode: 'HTML', reply_markup: r.keyboard }).catch(() => undefined);
+      if (r.prompt && ctx.chat) {
+        const key: SettingKey = r.prompt;
+        const who = ctx.from.username ? `@${esc(ctx.from.username)} ` : '';
+        const p = await ctx
+          .reply(`${who}${esc(SETTING_LABELS[key])}: ${esc(SETTING_HINTS[key])}.`, {
+            parse_mode: 'HTML',
+            reply_markup: { force_reply: true, selective: true, input_field_placeholder: SETTING_LABELS[key] },
+          })
+          .catch(() => null);
+        if (p) this.prompts.set(ctx.chat.id, ctx.from.id, key, p.message_id, Date.now());
+      }
+    });
+
+    // A typed reply to a /settings prompt runs the same setter as the command.
+    b.on('message:text', async (ctx, next) => {
+      const reply = await handleSettingsReply(
+        this.settingsDeps(),
+        this.prompts,
+        ctx.chat.id,
+        ctx.from?.id,
+        ctx.message.reply_to_message?.message_id,
+        ctx.message.text,
+        Date.now(),
+      );
+      if (reply === null) return next();
+      await ctx.reply(reply).catch(() => undefined);
     });
 
     b.callbackQuery(/^j:(\d+)$/, async (ctx) => {
@@ -519,6 +532,126 @@ export class TriviaBot implements ArenaSource {
     });
 
     b.catch((err) => console.error('bot error', err.error));
+  }
+
+  /** The short player menu: Mini App on -> play, rules, balance; off -> rules, balance, pot. */
+  playerCommands(): BotCommand[] {
+    return playerCommandList(this.miniApp);
+  }
+
+  /** One line with the current pot and the Big Game pool, for /play and /rules. */
+  private statusLine(): string {
+    const s = this.s;
+    const t = this.config.token;
+    const entrants = this.store.entrants(s.entryPriceMicro).length;
+    const pot = computePot(entrants, s.entryPriceMicro, s.cutBps);
+    const pool = this.store.poolBalance();
+    return [
+      `💰 Pot: ${money(pot.potMicro, t)} (${entrants} entrant${entrants === 1 ? '' : 's'}, starts at ${money(s.minPotMicro, t)})`,
+      `🏆 Big Game pool: ${money(pool, t)} / ${money(s.bigMinMicro, t)}`,
+    ].join('\n');
+  }
+
+  /** Current value of a setting for the /settings screen. */
+  private settingValue(key: SettingKey): string {
+    const s = this.s;
+    const t = this.config.token;
+    switch (key) {
+      case 'price':
+        return `${formatAmount(s.entryPriceMicro)} ${t} per entry`;
+      case 'min':
+        return `${formatAmount(s.minPotMicro)} ${t}`;
+      case 'cut':
+        return `${bpsToPercent(s.cutBps)}%`;
+      case 'topic':
+        return (paidTopicBank(this.bank, s.paidTopic) ?? { label: 'General trivia' }).label;
+      case 'bigmin':
+        return `${formatAmount(s.bigMinMicro)} ${t}`;
+      case 'countdown': {
+        const m = Math.round(s.bigCountdownMs / 60_000);
+        return `${m} minute${m === 1 ? '' : 's'}`;
+      }
+      case 'bigsplit':
+        return splitsText(s.bigSplitsBps);
+    }
+  }
+
+  private settingsDeps(): SettingsDeps {
+    return {
+      isAdmin: (userId) => this.admins.isAdmin(userId, this.groupId),
+      current: (key) => this.settingValue(key),
+      apply: (key, args) => this.applySetting(key, args),
+      cancel: (kind) => this.cancelGame(kind),
+      topics: () => listTopics(this.bank).map((x) => ({ key: x.key, label: x.label })),
+    };
+  }
+
+  /** Shared by /cancelround, /cancelbig and the /settings cancel buttons. */
+  cancelGame(kind: CancelKind): string {
+    if (kind === 'round') {
+      if (!this.game || !this.game.isRunning() || this.game.title.startsWith('Big Game')) return 'No paid round is running. (Use /cancelbig for a Big Game.)';
+      this.game.cancel();
+      return 'Cancelling the round. Refund lines will follow.';
+    }
+    if (this.big) {
+      this.endBigLobby(true).catch((e) => console.error(e));
+      return 'Big Game countdown cancelled. The pool stays for the next one.';
+    }
+    if (this.game?.isRunning() && this.game.title.startsWith('Big Game')) {
+      this.game.cancel();
+      return 'Cancelling the Big Game. The pool stays for the next one.';
+    }
+    return 'No Big Game in progress.';
+  }
+
+  /** Shared by the typed setter commands and /settings. Returns the reply text. */
+  applySetting(key: SettingKey, args: string): string {
+    switch (key) {
+      case 'price': {
+        const v = parseAmount(args);
+        if (v === null || v <= 0) return 'Usage: /setprice 0.25';
+        this.store.setSetting('entryPriceMicro', String(v));
+        return `Entry price set to ${formatAmount(v)} ${this.config.token} per entry.`;
+      }
+      case 'min': {
+        const v = parseAmount(args);
+        if (v === null || v <= 0) return 'Usage: /setmin 1.00';
+        this.store.setSetting('minPotMicro', String(v));
+        this.scheduleAutoStart();
+        return `Minimum pot set to ${formatAmount(v)} ${this.config.token}.`;
+      }
+      case 'cut': {
+        const v = percentToBps(args);
+        if (v === null || v > 5000) return 'Usage: /setcut 5   (percent, 0-50)';
+        this.store.setSetting('cutBps', String(v));
+        return `House cut set to ${args.replace(/%$/, '')}%.`;
+      }
+      case 'bigmin': {
+        const v = parseAmount(args);
+        if (v === null || v <= 0) return 'Usage: /setbigmin 50';
+        this.store.setSetting('bigMinMicro', String(v));
+        this.maybeTriggerBig();
+        return `Big Game minimum pool set to ${formatAmount(v)} ${this.config.token}.`;
+      }
+      case 'countdown': {
+        const m = Number(args);
+        if (!Number.isInteger(m) || m < 1 || m > 120) return 'Usage: /setcountdown 10   (minutes, 1-120)';
+        this.store.setSetting('bigCountdownMs', String(m * 60_000));
+        return `Big Game countdown set to ${m} minute${m === 1 ? '' : 's'}.`;
+      }
+      case 'topic': {
+        const pick = paidTopicBank(this.bank, args);
+        if (!pick) return `Unknown topic. Use general, or one of: ${this.topicNames()}.`;
+        this.store.setSetting('paidTopic', pick.key);
+        return pick.key === 'general' ? 'Paid rounds use general trivia.' : `Paid rounds use ${pick.label} (${pick.questions.length} in the bank).`;
+      }
+      case 'bigsplit': {
+        const v = parseSplits(args);
+        if (!v) return 'Usage: /setbigsplit 60 30 10   (1-3 descending percents totalling 100)';
+        this.store.setSetting('bigSplitsBps', JSON.stringify(v));
+        return `Big Game prizes: ${splitsText(v)}.`;
+      }
+    }
   }
 
   private entryKeyboard(): InlineKeyboard {
@@ -874,31 +1007,9 @@ export class TriviaBot implements ArenaSource {
   }
 
   async start(): Promise<void> {
-    const everyone: BotCommand[] = [
-      { command: 'help', description: 'Commands and setup status' },
-      { command: 'rules', description: 'How Degen Arena works' },
-      { command: 'pot', description: 'Current pot and entrants' },
-      { command: 'balance', description: 'Your entries' },
-      { command: 'bigpool', description: 'Big Game sponsor pool' },
-      { command: 'topics', description: 'Question topics' },
-      ...(this.miniApp ? [{ command: 'play', description: 'Open the Degen Arena game' }] : []),
-      { command: 'chatid', description: 'Show this chat ID' },
-    ];
-    const adminOnly: BotCommand[] = [
-      { command: 'startround', description: 'Admin: start a paid round' },
-      { command: 'cancelround', description: 'Admin: cancel the paid round (refunds)' },
-      { command: 'cancelbig', description: 'Admin: cancel the Big Game' },
-      { command: 'pending', description: 'Admin: unpaid payout lines' },
-      { command: 'markpaid', description: 'Admin: mark a round paid' },
-      { command: 'credit', description: 'Admin: credit a verified tip' },
-      { command: 'setprice', description: 'Admin: entry price' },
-      { command: 'setmin', description: 'Admin: minimum pot' },
-      { command: 'setcut', description: 'Admin: house cut percent' },
-      { command: 'settopic', description: 'Admin: paid-round topic' },
-      { command: 'setbigmin', description: 'Admin: Big Game pool threshold' },
-      { command: 'setcountdown', description: 'Admin: Big Game countdown minutes' },
-      { command: 'setbigsplit', description: 'Admin: Big Game prize split' },
-    ];
+    // Short menus on purpose: hidden commands (/pot, /bigpool, /setprice, ...) still work when typed.
+    const everyone = this.playerCommands();
+    const adminOnly = ADMIN_MENU_EXTRA;
     await this.bot.api.setMyCommands(everyone);
     // BotFather-equivalent settings. Failures (e.g. rate limits) are harmless.
     await this.bot.api.setMyCommands([...everyone, ...adminOnly], { scope: { type: 'all_chat_administrators' } }).catch(() => undefined);

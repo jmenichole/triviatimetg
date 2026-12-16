@@ -144,9 +144,16 @@ fly scale count 1
 - If nobody joins, or nobody answers correctly, the pool carries over. `/cancelbig` cancels and keeps the pool.
 
 ### Commands
-**Everyone:** `/rules` `/pot` `/balance` `/bigpool` `/topics` `/chatid` `/help`
+The menus are kept short on purpose.
 
-**Admins (the game group's Telegram admins, plus `ADMIN_IDS` if set):**
+**Player menu:** `/play` `/rules` `/balance` (with the Mini App off: `/rules` `/balance` `/pot`). `/play` and `/rules` also show the current pot and the Big Game pool.
+
+**Admin menu (the game group's Telegram admins, plus `ADMIN_IDS` if set):** the player commands plus `/startround` `/pending` `/markpaid` `/settings`.
+
+**`/settings`** (admins only) shows buttons: Entry price, Minimum pot, House cut, Topic, Big Game threshold, Big Game countdown, Big Game split, Cancel round, Cancel Big Game. Tap one to see its current value, then tap a preset (house cut 0/5/10/15%, topic list, countdown, split) or reply to the bot's prompt with a new value. Cancel buttons ask "Are you sure?" first. Buttons run the same logic as the typed commands below.
+
+**Hidden but still working when typed:** `/pot` `/bigpool` `/topics` `/chatid` `/help`, and every admin command below.
+
 | Command | Does |
 |---|---|
 | `/startround` | Start a paid round (pot must meet the minimum) |
@@ -170,6 +177,7 @@ fly scale count 1
 src/
   index.ts        entry point (dotenv, wiring)
   bot.ts          grammY handlers, paid rounds, Big Game lifecycle
+  settingsMenu.ts /settings buttons: callback parsing, presets, admin gating, reply prompts
   game.ts         live question loop, server-side timing; chat buttons or Mini App mode
   webServer.ts    HTTP: Mini App static files, JSON API, /healthz
   initData.ts     Telegram WebApp initData HMAC validation
