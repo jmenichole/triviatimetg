@@ -13,7 +13,9 @@ import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
 import { Config, Settings } from './config';
 import { Store } from './db';
-import { GameResult, TriviaGame } from './game';
+import { GameOptions, GameResult, TriviaGame } from './game';
+import { groupPlayKeyboard, miniAppLink, MiniAppLinkConfig, privatePlayKeyboard } from './miniapp';
+import type { ArenaSource } from './webServer';
 import {
   ADMIN_TIP,
   AdminResolver,
@@ -49,7 +51,7 @@ interface BigLobbyState {
   end: NodeJS.Timeout;
 }
 
-export class TriviaBot {
+export class TriviaBot implements ArenaSource {
   readonly bot: Bot;
   private game: TriviaGame | null = null;
   private big: BigLobbyState | null = null;
@@ -72,6 +74,60 @@ export class TriviaBot {
       (await this.bot.api.getChatAdministrators(chatId)).filter((m) => !m.user.is_bot).map((m) => m.user.id),
     );
     this.register();
+  }
+
+  /** The live game, for the Mini App API. */
+  current(): TriviaGame | null {
+    return this.game;
+  }
+
+  /** A Big Game countdown, shown in the Mini App while nothing is running. */
+  upcoming(): { title: string; startsInMs: number; free: boolean } | null {
+    if (!this.big) return null;
+    return { title: `Big Game #${this.big.roundId}`, startsInMs: Math.max(0, this.big.endsAt - Date.now()), free: true };
+  }
+
+  /** Mini App mode is on when PUBLIC_URL is set; otherwise rounds are answered in the chat. */
+  private get miniApp(): boolean {
+    return !!this.config.publicUrl;
+  }
+
+  private linkConfig(): MiniAppLinkConfig | null {
+    const u = this.bot.botInfo?.username;
+    if (!this.miniApp || !u) return null;
+    return { botUsername: u, shortName: this.config.miniAppShortName };
+  }
+
+  /** Game options for a new round: Mini App mode with server timing, or the original chat buttons. */
+  private gameOptions(extra: Partial<GameOptions> = {}): GameOptions {
+    if (!this.linkConfig()) return { mode: 'chat', ...extra };
+    return { mode: 'miniapp', leadMs: this.config.miniAppLeadMs, ...extra };
+  }
+
+  /** Keeps the group's Play message current while a Mini App round runs. */
+  private progressUpdater(header: string, kb: InlineKeyboard | undefined) {
+    let msgId: number | null = null;
+    return {
+      setMessage: (id: number) => {
+        msgId = id;
+      },
+      onQuestion: (i: number, n: number) => {
+        if (msgId === null) return;
+        this.bot.api
+          .editMessageText(this.chatId, msgId, `${header}
+🟢 Live: question ${i + 1}/${n}. Tap <b>Play now</b> to answer.`, {
+            parse_mode: 'HTML',
+            reply_markup: kb,
+            link_preview_options: { is_disabled: true },
+          })
+          .catch(() => undefined);
+      },
+      finish: () => {
+        if (msgId === null) return;
+        this.bot.api.editMessageText(this.chatId, msgId, `${header}
+🏁 Finished. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
+      },
+    };
   }
 
   private get s(): Settings {
@@ -243,7 +299,7 @@ export class TriviaBot {
           '<b>🏟️ Degen Arena · Trivia</b>',
           'Skill trivia for this group. /rules for how it works.',
           'Paste one entry line in the group. /pot has it. The wallet confirmation there is the buy-in.',
-          '/pot · /balance · /bigpool · /topics',
+          '/pot · /balance · /bigpool · /topics' + (this.miniApp ? ' · /play' : ''),
           'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /settopic /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
           '',
           await this.setupText(),
@@ -275,6 +331,16 @@ export class TriviaBot {
     });
 
     b.command('topics', (ctx) => ctx.reply(this.topicsText(), { parse_mode: 'HTML' }));
+
+    b.command('play', (ctx) => {
+      const link = this.linkConfig();
+      if (!link || !this.config.publicUrl) return ctx.reply('Rounds are answered right here in the chat when they start.');
+      const live = this.game?.isRunning() ? ` ${esc(this.game.title)} is live now.` : '';
+      if (ctx.chat?.type === 'private') {
+        return ctx.reply(`Open Degen Arena to play.${live}`, { parse_mode: 'HTML', reply_markup: privatePlayKeyboard(this.config.publicUrl) });
+      }
+      return ctx.reply(`Open Degen Arena to play.${live}`, { parse_mode: 'HTML', reply_markup: groupPlayKeyboard(link, this.game?.roundId ?? null) });
+    });
 
     b.command('bigpool', (ctx) => {
       const s = this.s;
@@ -569,13 +635,31 @@ export class TriviaBot {
       clearTimeout(this.autoTimer);
       this.autoTimer = null;
     }
-    const game = new TriviaGame(this.bot.api, this.chatId, roundId, `Round #${roundId}`, entrants.map((e) => e.username), questions, s.questionMs);
+    const link = this.linkConfig();
+    const kb = link ? groupPlayKeyboard(link, roundId) : undefined;
+    const header = `<b>🎯 Round #${roundId} starting!</b>\nPot: ${money(pot.potMicro, this.config.token)} · Topic: ${esc(topic.label)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Only entrants can answer.`;
+    const progress = this.progressUpdater(header, kb);
+    const game = new TriviaGame(
+      this.bot.api,
+      this.chatId,
+      roundId,
+      `Round #${roundId}`,
+      entrants.map((e) => e.username),
+      questions,
+      s.questionMs,
+      this.gameOptions({ playerIds: new Map(entrants.map((e) => [e.username.toLowerCase(), e.user_id])), onQuestion: progress.onQuestion }),
+    );
     this.game = game;
-    this.say(
-      `<b>🎯 Round #${roundId} starting!</b>\nPot: ${money(pot.potMicro, this.config.token)} · Topic: ${esc(topic.label)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Only entrants can answer.`,
-    )
-      .then(() => game.run())
-      .then((res) => this.finishPaid(roundId, pot.potMicro, res))
+    const intro = kb ? `${header}\n▶️ Tap <b>Play now</b> to open the game. First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header;
+    this.say(intro, kb ? { reply_markup: kb } : {})
+      .then((m) => {
+        progress.setMessage(m.message_id);
+        return game.run();
+      })
+      .then((res) => {
+        progress.finish();
+        return this.finishPaid(roundId, pot.potMicro, res);
+      })
       .catch(async (e) => {
         console.error('round failed', e);
         game.cancel();
@@ -661,6 +745,8 @@ export class TriviaBot {
     const endsAt = Date.now() + s.bigCountdownMs;
     const lobby = new BigGameLobby();
     const kb = new InlineKeyboard().text('🎮 Join free', `j:${roundId}`);
+    const lobbyLink = this.linkConfig();
+    if (lobbyLink) kb.row().url('▶️ Open Degen Arena', miniAppLink(lobbyLink, roundId));
     const render = () =>
       bigAnnouncementText({
         roundId,
@@ -711,9 +797,27 @@ export class TriviaBot {
     });
     const players = st.lobby.usernames();
     const questions = pickRound(st.topic.questions, s.questionsPerRound);
-    const game = new TriviaGame(this.bot.api, this.chatId, st.roundId, `Big Game #${st.roundId}`, players, questions, s.questionMs);
+    const link = this.linkConfig();
+    const kb = link ? groupPlayKeyboard(link, st.roundId) : undefined;
+    const header = `<b>🚨 Big Game #${st.roundId} is LIVE!</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`;
+    const progress = this.progressUpdater(header, kb);
+    const game = new TriviaGame(
+      this.bot.api,
+      this.chatId,
+      st.roundId,
+      `Big Game #${st.roundId}`,
+      players,
+      questions,
+      s.questionMs,
+      // Free game: in the Mini App anyone in the group with a username can still hop in while it runs.
+      this.gameOptions({ openJoin: !!link, playerIds: new Map(st.lobby.entries()), onQuestion: progress.onQuestion }),
+    );
     this.game = game;
-    await this.say(`<b>🚨 Big Game #${st.roundId} is LIVE!</b> ${players.length} player${players.length === 1 ? '' : 's'}. Prize pool ${money(st.poolMicro, this.config.token)}. Topic: ${esc(st.topic.label)}. ${FREE_TO_PLAY}`);
+    const liveMsg = await this.say(
+      kb ? `${header}\n▶️ Tap <b>Play now</b> to open the game (anyone can join free). First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header,
+      kb ? { reply_markup: kb } : {},
+    );
+    progress.setMessage(liveMsg.message_id);
     let res: GameResult;
     try {
       res = await game.run();
@@ -721,6 +825,11 @@ export class TriviaBot {
       console.error('big game failed', e);
       res = { cancelled: true, standings: [], questionCount: 0 };
     }
+    progress.finish();
+    // Players who joined free from the Mini App mid-game get a round row so their result is recorded.
+    this.store.tx(() => {
+      for (const [u, id] of game.lateJoiners()) this.store.addRoundPlayer(st.roundId, u, id, 0);
+    });
     try {
       if (res.cancelled) {
         releasePool('cancelled');
@@ -772,6 +881,7 @@ export class TriviaBot {
       { command: 'balance', description: 'Your entries' },
       { command: 'bigpool', description: 'Big Game sponsor pool' },
       { command: 'topics', description: 'Question topics' },
+      ...(this.miniApp ? [{ command: 'play', description: 'Open the Degen Arena game' }] : []),
       { command: 'chatid', description: 'Show this chat ID' },
     ];
     const adminOnly: BotCommand[] = [
@@ -798,6 +908,16 @@ export class TriviaBot {
     await this.bot.api.setMyShortDescription(SHORT_DESCRIPTION).catch(() => undefined);
     await this.bot.api.setMyDescription(LONG_DESCRIPTION).catch(() => undefined);
     await this.ensureProfilePhoto();
+    await this.bot.init(); // fetches the bot username used in t.me Mini App links
+    if (this.config.publicUrl) {
+      // Menu button in private chats opens the Mini App directly (web_app is allowed there).
+      await this.bot.api
+        .setChatMenuButton({ menu_button: { type: 'web_app', text: 'Play', web_app: { url: this.config.publicUrl } } })
+        .catch((e) => console.warn('Could not set the menu button:', (e as Error).message));
+      console.log(`Mini App mode: rounds are played at ${this.config.publicUrl} (${this.config.miniAppShortName ? `t.me/<bot>/${this.config.miniAppShortName}` : 'Main Mini App link'}).`);
+    } else {
+      console.log('PUBLIC_URL not set: rounds are answered in the chat.');
+    }
     const notes = this.recover();
     if (notes.length && this.groupId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
     if (this.groupId === null) console.log('No game group yet: waiting to be added to a group.');

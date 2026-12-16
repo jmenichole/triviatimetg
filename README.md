@@ -57,6 +57,10 @@ Never commit `.env`.
 | `BIG_GAME_MIN` | `50` | Sponsor pool that triggers a Big Game |
 | `BIG_GAME_COUNTDOWN_MINUTES` | `10` | Countdown before a Big Game starts |
 | `BIG_GAME_SPLITS` | `100` | 1st/2nd/3rd percents, e.g. `60,30,10` |
+| `PUBLIC_URL` | (empty) | HTTPS base URL of this service. Set it to play rounds in the Mini App; empty keeps in-chat answering |
+| `PORT` | `8080` | HTTP port for the Mini App, its API and `/healthz` |
+| `MINIAPP_SHORT_NAME` | (empty) | Short name from BotFather `/newapp`. Empty uses the Main Mini App link |
+| `MINIAPP_LEAD_SECONDS` | `20` | Gap between the group's "Play now" post and question 1 |
 | `DB_PATH` | `./data/trivia.db` | SQLite file |
 | `QUESTIONS_PATH` | `./data/questions.json` | Question bank |
 
@@ -72,15 +76,38 @@ npm start          # or: npm run dev
 
 ---
 
+## Mini App (play rounds over the chat)
+
+With `PUBLIC_URL` set, questions are no longer posted in the group. When a round starts the bot posts a **Play now** button; it opens the Degen Arena Mini App over the chat, which shows the question, four options, a countdown and the player's own score, in Telegram's light or dark theme. Buy-ins (tips to the vault through @cctip_bot), announcements, the leaderboard and the payout lines all stay in the group exactly as before. Without `PUBLIC_URL` the bot plays in the chat as it always has.
+
+**How it is wired**
+- The same Node process serves the static app (`public/`), a JSON API (`/api/state`, `/api/answer`, `/api/join`) and `/healthz` on `PORT` (default 8080). One port.
+- Every API call carries Telegram's `initData` (`Authorization: tma <initData>`). The server checks its HMAC with `BOT_TOKEN` as Telegram documents and refuses anything older than 1 hour.
+- The server owns timing. It records when each question opens, accepts an answer only inside the timer (15 s by default), and measures response time itself. The correct answer is only sent after the question closes.
+- Paid rounds: only players charged an entry for this round can answer (matched by username and, when known, Telegram user ID). One answer per question; the first one counts.
+- Big Game: **Free to play. No purchase necessary.** The Join button in the group still works, and in the Mini App anyone with a username can hop in while the game is running.
+- Scoring, tie splitting, pot rules and manual payouts are unchanged.
+
+**Why a link and not a `web_app` button in the group:** Telegram only allows `web_app` inline buttons in private chats. In the group the bot uses a plain URL button with a t.me Mini App link, which Telegram opens as the Mini App (signed with `initData`):
+- `https://t.me/<bot>/<short_name>?startapp=r<round>` when `MINIAPP_SHORT_NAME` is set (BotFather `/newapp`), or
+- `https://t.me/<bot>?startapp=r<round>` (the bot's Main Mini App) otherwise.
+
+In a private chat with the bot, `/play` answers with a real `web_app` button, and the bot sets its menu button to open the app.
+
+**One-time BotFather setup (by hand).** Do one of these, with the same URL as `PUBLIC_URL`:
+- **Main Mini App** (simplest): @BotFather → `/mybots` → your bot → **Bot Settings** → **Configure Mini App** → **Enable Mini App** → send the `PUBLIC_URL` (for example `https://your-service.code.run`). Leave `MINIAPP_SHORT_NAME` empty.
+- **or a named app:** @BotFather → `/newapp` → choose your bot → title `Degen Arena` → description → photo (`assets/logo.jpg`, 640×360 is asked for; any crop works) → skip the GIF → the Web App URL is `PUBLIC_URL` → short name, for example `arena`. Set `MINIAPP_SHORT_NAME=arena`.
+
 ## Deploy
 
-The bot uses **long polling**, so it needs no public port. Mount a volume for the SQLite file.
+The bot uses **long polling**. It also listens on `PORT` (default 8080) for the Mini App and `/healthz`, so expose that port when you use the Mini App. Mount a volume for the SQLite file.
 
 ### Northflank
 1. Push the repo to GitHub (see below) and create a **Deployment service** from it with **Dockerfile** build.
 2. Add `BOT_TOKEN` and `VAULT_USERNAME` as secrets (plus any optional vars from `.env.example`).
 3. Add a **volume** mounted at `/var/lib/trivia`. The image sets `DB_PATH=/var/lib/trivia/trivia.db`.
 4. Run **1 instance** only. Two pollers on one token conflict, and game state lives in memory.
+5. **Mini App:** under **Networking**, add port `8080`, protocol **HTTP**, and turn on **Publicly expose**. Copy the public URL Northflank gives it (https://…code.run), set it as `PUBLIC_URL` (and `PORT=8080`, already the default), redeploy, then do the BotFather step above with the same URL. Optional: point a health check at `/healthz` on 8080.
 
 ### Fly.io
 ```bash
@@ -100,7 +127,7 @@ fly scale count 1
 - Players paste one line, `ENTRY_PRICE` (default **0.25 USDC = 1 entry**) to the vault. `/pot` has a button that copies it. The wallet confirmation in the group is the buy-in. Every 0.25 USDC is one entry. Extra entries and partial credit carry over.
 - **One entry per player per round.** Each round charges every player who has at least one entry. Playing more than once in the same round gives no advantage, so extra entries are used in later rounds.
 - **Pot = entrants × price − house cut.** `/pot` shows the pot and entrants. A round starts only when the pot reaches `MIN_POT`, through `/startround` or auto start.
-- N questions with inline A/B/C/D buttons and a timer each. Only entrants can answer, one answer per question, and the first tap counts.
+- N questions, each with a timer. With `PUBLIC_URL` set they are played in the Mini App (Play now button in the group); otherwise with inline A/B/C/D buttons in the chat. Only entrants can answer, one answer per question, and the first tap counts.
 - **Score = correct answers. Tiebreak = lowest total answer time.** An unanswered question counts as the full timer. An exact tie to the millisecond **splits the pot evenly**. **No randomness ever decides a winner.** Randomness only shuffles which questions appear and their order.
 - After the round the bot posts the leaderboard and the winner with the amount. **The vault account pays that winner in the group.** The wallet bot’s confirmation in the group marks the payout paid. The winner does not paste a line, and nobody forwards a receipt. `/markpaid <roundId>` remains an admin fallback. The bot never sends the tip itself.
 - Buy-in rounds use **general trivia**, or one **alternate topic** an admin sets with `/settopic` (a category in the question bank).
@@ -143,7 +170,10 @@ fly scale count 1
 src/
   index.ts        entry point (dotenv, wiring)
   bot.ts          grammY handlers, paid rounds, Big Game lifecycle
-  game.ts         live question loop with inline buttons and timers
+  game.ts         live question loop, server-side timing; chat buttons or Mini App mode
+  webServer.ts    HTTP: Mini App static files, JSON API, /healthz
+  initData.ts     Telegram WebApp initData HMAC validation
+  miniapp.ts      t.me Mini App links and Play buttons
   tipParser.ts    pure @cctip_bot confirmation + /tip command parsers
   tipLedger.ts    applies a tip: entry credit vs sponsor pool, dedupe
   scoring.ts      standings, tiebreak, tie groups, answer gate
@@ -157,6 +187,7 @@ src/
   autopay.ts      match a vault /tip to a pending prize or refund
   texts.ts        all user-facing copy (/rules, announcements, payout lines)
   money.ts        integer micro-USDC helpers
+public/               Mini App (index.html, app.js, styles.css)
 data/questions.json   50 general-knowledge questions
 tests/                vitest suites
 ```
@@ -166,4 +197,4 @@ tests/                vitest suites
 - Money is stored as integer micro-USDC, so balances never have float rounding errors.
 - If the bot restarts mid-game, the round is marked `interrupted` on startup. Paid entries go back to players' balances, and a reserved Big Game pool is restored.
 - One game at a time. A Big Game that becomes ready during a paid round starts after it ends.
-- Answer time is measured on the server, from when Telegram accepts the question to when the button press arrives. Network latency is part of everyone's time.
+- Answer time is measured on the server. In chat mode it runs from when Telegram accepts the question to when the button press arrives; in the Mini App from when the server opens the question to when the answer reaches it (the app fetches the question the moment it opens). Network latency is part of everyone's time.
