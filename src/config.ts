@@ -30,7 +30,10 @@ export interface Config {
   ownerUsername: string;
   cctipUsername: string;
   token: string;
+  /** Sponsor tag shown to players for the Open Tab pool (BIG_GAME_TAG, default #opentab). */
   bigGameTag: string;
+  /** Every tag that funds the Open Tab pool: the shown tag first, then #opentab and the old #biggame. */
+  bigGameTags: string[];
   /** Sponsor tips with this tag fund the Degens Against Decency prize pool (default #dad). */
   dadTag: string;
   /** Degens Against Decency deck file. */
@@ -91,6 +94,9 @@ function miniAppName(raw: string | undefined): string | null {
   return v;
 }
 
+/** Open Tab sponsor tags: #opentab is shown; #biggame still counts so older tips keep working. */
+export const OPEN_TAB_TAGS = ['#opentab', '#biggame'];
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { requireToken?: boolean } = {}): Config {
   const requireToken = opts.requireToken ?? true;
   const botToken = env.BOT_TOKEN?.trim() ?? '';
@@ -104,6 +110,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
   const group = env.GROUP_CHAT_ID?.trim();
   const groupId = group ? Number(group) : null;
   if (groupId !== null && (!Number.isInteger(groupId) || groupId === 0)) throw new Error('GROUP_CHAT_ID must be a numeric chat ID, or left empty');
+  const shownTag = env.BIG_GAME_TAG?.trim() || OPEN_TAB_TAGS[0];
   return {
     botToken,
     groupChatId: groupId,
@@ -112,7 +119,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
     ownerUsername: (env.OWNER_USERNAME?.trim() || 'jmenichole').trim().replace(/^@/, '').toLowerCase(),
     cctipUsername: (env.CCTIP_BOT_USERNAME?.trim() || 'cctip_bot').replace(/^@/, '').toLowerCase(),
     token: (env.TOKEN_SYMBOL?.trim() || 'USDC').toUpperCase(),
-    bigGameTag: env.BIG_GAME_TAG?.trim() || '#biggame',
+    bigGameTag: shownTag,
+    bigGameTags: [...new Set([shownTag, ...OPEN_TAB_TAGS].map((t) => t.toLowerCase()))],
     dadTag: env.DAD_TAG?.trim() || '#dad',
     dadDeckPath: env.DAD_DECK_PATH?.trim() || './data/dad-deck.json',
     dadLobbyMs: int(env, 'DAD_LOBBY_SECONDS', 60, 10, 600) * 1000,

@@ -64,14 +64,15 @@ describe('hidden commands still work when typed', () => {
     await t.say(PLAYER, '/pot');
     expect(t.lastText()).toContain('Pot:');
     await t.say(PLAYER, '/bigpool');
-    expect(t.lastText()).toContain('Big Game pool');
+    expect(t.lastText()).toContain('Open Tab pool');
     await t.say(PLAYER, '/topics');
     expect(t.lastText()).toContain('Topics');
     await t.say(PLAYER, '/chatid');
     expect(t.lastText()).toContain('Chat ID');
     await t.say(PLAYER, '/rules');
-    expect(t.lastText()).toContain('Rules');
-    expect(t.lastText()).toContain('Big Game pool:'); // footer
+    expect(t.lastText()).toContain('<b>How it plays</b>');
+    expect(t.lastText()).toContain('<blockquote expandable>');
+    expect(t.lastText()).toContain('Open Tab pool:'); // footer
     await t.say(PLAYER, '/play');
     expect(t.lastText()).toContain('Pot:');
     await t.say(PLAYER, '/help');
@@ -98,7 +99,7 @@ describe('hidden commands still work when typed', () => {
     await t.say(ADMIN, '/cancelround');
     expect(t.lastText()).toContain('No paid round is running');
     await t.say(ADMIN, '/cancelbig');
-    expect(t.lastText()).toBe('No Big Game in progress.');
+    expect(t.lastText()).toBe('No Open Tab in progress.');
     await t.say(ADMIN, '/credit');
     expect(t.lastText()).toContain('Usage: /credit');
   });

@@ -85,8 +85,8 @@ describe('Mini App HTTP server', () => {
   });
 
   it('shows an upcoming Big Game when nothing is running', async () => {
-    const base = await serve({ current: () => null, upcoming: () => ({ title: 'Big Game #4', startsInMs: 120_000, free: true }) });
+    const base = await serve({ current: () => null, upcoming: () => ({ title: 'Open Tab #4', startsInMs: 120_000, free: true }) });
     const st = await (await fetch(`${base}/api/state`, { headers: auth('ann', 1) })).json();
-    expect(st.upcoming).toEqual({ title: 'Big Game #4', startsInMs: 120_000, free: true });
+    expect(st.upcoming).toEqual({ title: 'Open Tab #4', startsInMs: 120_000, free: true });
   });
 });

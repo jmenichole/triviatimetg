@@ -233,7 +233,7 @@ describe('TriviaBot welcome', () => {
     await t.tap(PLAYER, 'w:rules');
     const sent = t.calls.filter((c) => c.method === 'sendMessage');
     expect(sent).toHaveLength(before + 1);
-    expect(String(sent[sent.length - 1].payload.text)).toContain('Rules');
+    expect(String(sent[sent.length - 1].payload.text)).toContain('<b>Paid rounds</b>');
     await t.tap(PLAYER, 'w:rules');
     expect(t.calls.filter((c) => c.method === 'sendMessage')).toHaveLength(before + 1);
     await t.tap(PLAYER, 'w:play');

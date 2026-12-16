@@ -2,14 +2,14 @@
 // Copy for Degens Against Decency. HTML parse mode; card text and usernames always go through esc().
 // House rules: no emoji, short lines, say entry (never the other word). Players never pay: free to play.
 
-import { at, esc, FREE_TO_PLAY, money } from './texts';
+import { at, esc, FREE_TO_PLAY, money, more } from './texts';
 import { DAD_MAX_PLAYERS, DAD_MIN_PLAYERS } from './dadGame';
 
 export const DAD_NAME = 'Degens Against Decency';
 
 /** The prize line: the sponsored pool, or bragging rights when it is empty. */
 export function dadPrizeLine(poolMicro: number, token: string): string {
-  return poolMicro > 0 ? `Prize: ${money(poolMicro, token)}, sponsored. Winner takes it.` : 'Prize: bragging rights. Nobody sponsored one yet.';
+  return poolMicro > 0 ? `Prize: ${money(poolMicro, token)}, sponsored.` : 'Prize: bragging rights.';
 }
 
 /** How to sponsor the prize. Donation only: it never buys a seat or an edge. */
@@ -17,17 +17,21 @@ export function dadSponsorLine(c: { token: string; vaultUsername: string; dadTag
   return `Sponsor the prize: <code>/tip 5 ${esc(c.token)} @${esc(c.vaultUsername || 'VAULT')} ${esc(c.dadTag)}</code>`;
 }
 
+/** The Degens Against Decency section of /rules: two visible lines, the rest collapsed. */
 export function dadRulesBlock(o: { target: number; poolMicro: number; token: string; vaultUsername: string; dadTag: string }): string {
   return [
-    `<b>${DAD_NAME}</b>`,
-    `• <b>${FREE_TO_PLAY}</b> No entry, no pot, no house cut.`,
-    `• ${dadPrizeLine(o.poolMicro, o.token)}`,
-    `• ${DAD_MIN_PLAYERS} to ${DAD_MAX_PLAYERS} players. Your hand lives in the Mini App. Nobody else sees it.`,
-    '• Each round one player judges. Everyone else plays their funniest card.',
-    '• The judge sees the answers with no names and picks one. That card gets 1 point.',
-    `• Judge rotates every round. First to ${o.target} points wins.`,
-    `• Sponsors tip the vault with <code>${esc(o.dadTag)}</code>. Donation only: it never buys a seat or an edge.`,
-    '• A sponsored prize is paid in the group from the vault. Exact tie splits it.',
+    `<b>${DAD_NAME} (free)</b>`,
+    `<b>${FREE_TO_PLAY}</b> ${dadPrizeLine(o.poolMicro, o.token)}`,
+    more([
+      'No entry, no pot, no house cut.',
+      `${DAD_MIN_PLAYERS} to ${DAD_MAX_PLAYERS} players. Your hand lives in the Mini App. Nobody else sees it.`,
+      'Each round one player judges. Everyone else plays their funniest card.',
+      'The judge sees the answers with no names and picks one. That card gets 1 point.',
+      `Judge rotates every round. First to ${o.target} points wins.`,
+      `Sponsors tip the vault with <code>${esc(o.dadTag)}</code>. Donation only: it never buys a seat or an edge.`,
+      `<code>/tip AMOUNT ${esc(o.token)} @${esc(o.vaultUsername || 'VAULT')} ${esc(o.dadTag)}</code>`,
+      'A sponsored prize is paid in the group from the vault. Exact tie splits it.',
+    ]),
   ].join('\n');
 }
 

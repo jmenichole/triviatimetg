@@ -16,7 +16,7 @@ export const RULES_CALLBACK = 'w:rules';
 export const PLAY_CALLBACK = 'w:play';
 
 export const PIN_RIGHTS_TIP = 'I posted how to play but could not pin it. Give me the "Pin messages" admin right, then send /pin.';
-export const CHAT_MODE_PLAY_TOAST = 'Rounds happen right here in the chat. Grab an entry with /rules, or join a free Big Game when one drops.';
+export const CHAT_MODE_PLAY_TOAST = 'Rounds run right here in the chat. The entry line is in /rules. Free Open Tabs have a Join button.';
 
 /** Three short lines, plain text (no parse mode) so the pinned copy matches the marker exactly. */
 export function welcomeText(questions: number): string {
