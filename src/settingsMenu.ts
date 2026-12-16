@@ -23,6 +23,8 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   bigsplit: 'Big Game split',
 };
 
+export const TEST_ROUND_LABEL = 'Test round (free)';
+
 export const CANCEL_LABELS: Record<CancelKind, string> = {
   round: 'Cancel round',
   big: 'Cancel Big Game',
@@ -45,6 +47,7 @@ export type SettingsAction =
   | { type: 'preset'; key: SettingKey; value: string }
   | { type: 'askCancel'; kind: CancelKind }
   | { type: 'confirmCancel'; kind: CancelKind }
+  | { type: 'testRound' }
   | { type: 'dismiss' };
 
 export const SETTINGS_PREFIX = 'st:';
@@ -65,6 +68,8 @@ export function settingsCallbackData(a: SettingsAction): string {
       return `st:y:${a.kind}`;
     case 'dismiss':
       return 'st:x';
+    case 'testRound':
+      return 'st:t';
   }
 }
 
@@ -79,6 +84,8 @@ export function parseSettingsCallback(data: string | undefined | null): Settings
       return parts.length === 2 ? { type: 'menu' } : null;
     case 'x':
       return parts.length === 2 ? { type: 'dismiss' } : null;
+    case 't':
+      return parts.length === 2 ? { type: 'testRound' } : null;
     case 'o':
       return parts.length === 3 && isKey(parts[2]) ? { type: 'open', key: parts[2] } : null;
     case 'p':
@@ -150,6 +157,7 @@ export function menuKeyboard(): InlineKeyboard {
   kb.row();
   kb.text(`🛑 ${CANCEL_LABELS.round}`, settingsCallbackData({ type: 'askCancel', kind: 'round' }));
   kb.text(`🛑 ${CANCEL_LABELS.big}`, settingsCallbackData({ type: 'askCancel', kind: 'big' }));
+  kb.row().text(TEST_ROUND_LABEL, settingsCallbackData({ type: 'testRound' }));
   kb.row().text('Close', settingsCallbackData({ type: 'dismiss' }));
   return kb;
 }
@@ -206,6 +214,8 @@ export interface SettingsDeps {
   apply(key: SettingKey, args: string): string;
   /** The same logic /cancelround or /cancelbig runs; returns its reply. */
   cancel(kind: CancelKind): string;
+  /** The same logic /testround runs: null when the free test round started, else why not. */
+  startTest(): string | null;
   topics(): TopicChoice[];
 }
 
@@ -247,6 +257,11 @@ export async function handleSettingsTap(deps: SettingsDeps, userId: number | und
     }
     case 'askCancel':
       return { text: `<b>${CANCEL_LABELS[action.kind]}?</b>\nAre you sure?`, keyboard: confirmKeyboard(action.kind) };
+    case 'testRound': {
+      const err = deps.startTest();
+      if (err) return { toast: err.slice(0, 190) };
+      return { toast: 'Test round started in the group.', close: true };
+    }
     case 'confirmCancel': {
       const result = deps.cancel(action.kind);
       return { toast: result.slice(0, 190), text: `${esc(result)}\n\n${menuText()}`, keyboard: menuKeyboard() };

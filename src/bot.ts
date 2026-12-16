@@ -47,6 +47,7 @@ import {
 import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
 import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
 import { applyTip } from './tipLedger';
+import { isTestTitle, TEST_ROUND_CANCELLED, TEST_ROUND_ENDED, TEST_ROUND_TITLE, TestRoundIds, testRoundIntro } from './testRound';
 import { CHAT_MODE_PLAY_TOAST, ensurePinnedWelcome, PIN_RIGHTS_TIP, PLAY_CALLBACK, RULES_CALLBACK, welcomeKeyboard, WelcomeResult, welcomeText } from './welcome';
 import { isGroupWalletMessage, ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
 
@@ -100,6 +101,8 @@ export class TriviaBot implements ArenaSource {
   /** One welcome check at a time, so adoption and startup cannot both post. */
   private welcomeInFlight: Promise<WelcomeResult | null> | null = null;
   private rulesPostedAt = new Map<number, number>();
+  /** In-memory IDs for free test rounds (never stored). */
+  private readonly testIds = new TestRoundIds();
 
   constructor(
     private readonly config: Config,
@@ -459,6 +462,13 @@ export class TriviaBot implements ArenaSource {
 
     admin('cancelround', (ctx) => ctx.reply(this.cancelGame('round')));
 
+    // Hidden admin command: a free test round right now. No entry, no pot, no payouts.
+    admin('testround', async (ctx) => {
+      if (!this.inGroup(ctx)) return ctx.reply('Run this in the game group.');
+      const err = this.startTestRound();
+      if (err) return ctx.reply(err);
+    });
+
     admin('cancelbig', (ctx) => ctx.reply(this.cancelGame('big')));
 
     // Hidden admin command: post and pin the how-to-play welcome again.
@@ -658,6 +668,7 @@ export class TriviaBot implements ArenaSource {
       current: (key) => this.settingValue(key),
       apply: (key, args) => this.applySetting(key, args),
       cancel: (kind) => this.cancelGame(kind),
+      startTest: () => this.startTestRound(),
       topics: () => listTopics(this.bank).map((x) => ({ key: x.key, label: x.label })),
     };
   }
@@ -667,6 +678,7 @@ export class TriviaBot implements ArenaSource {
     if (kind === 'round') {
       if (!this.game || !this.game.isRunning() || this.game.title.startsWith('Big Game')) return 'No paid round is running. (Use /cancelbig for a Big Game.)';
       this.game.cancel();
+      if (isTestTitle(this.game.title)) return 'Cancelling the test round. Nothing was charged.';
       return 'Cancelling the round. Refund lines will follow.';
     }
     if (this.big) {
@@ -877,6 +889,66 @@ export class TriviaBot implements ArenaSource {
         await this.finishPaid(roundId, pot.potMicro, { cancelled: true, standings: [], questionCount: 0 });
       });
     return null;
+  }
+
+  /**
+   * Free test round: starts now with zero entrants and ignores the minimum pot. Anyone in the group may
+   * answer (chat buttons or the Mini App). Nothing is stored: no round row, no charges, no payouts.
+   * Returns an error string, or null when the round started.
+   */
+  startTestRound(): string | null {
+    if (this.busy()) return 'A game is already in progress.';
+    if (this.groupId === null) return 'No game group yet: add me to your group first.';
+    const s = this.s;
+    const topic = paidTopicBank(this.bank, s.paidTopic) ?? { key: 'general', label: 'General trivia', questions: this.bank };
+    const questions = pickRound(topic.questions, s.questionsPerRound);
+    if (!questions.length) return 'No questions in the bank for that topic.';
+    if (this.autoTimer) {
+      clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+    const roundId = this.testIds.next();
+    const link = this.linkConfig();
+    const kb = link ? groupPlayKeyboard(link, roundId) : undefined;
+    const header = testRoundIntro({
+      questions: questions.length,
+      seconds: Math.round(s.questionMs / 1000),
+      miniApp: !!kb,
+      leadSeconds: Math.round(this.config.miniAppLeadMs / 1000),
+    });
+    const progress = this.progressUpdater(`<b>${TEST_ROUND_TITLE}</b>`, kb);
+    // No entrants: openJoin lets anyone with a username join on their first answer, in both modes.
+    const game = new TriviaGame(this.bot.api, this.chatId, roundId, TEST_ROUND_TITLE, [], questions, s.questionMs, this.gameOptions({ openJoin: true, onQuestion: progress.onQuestion }));
+    this.game = game;
+    this.say(header, kb ? { reply_markup: kb } : {})
+      .then((m) => {
+        progress.setMessage(m.message_id);
+        return game.run();
+      })
+      .then((res) => {
+        progress.finish();
+        return this.finishTest(res);
+      })
+      .catch(async (e) => {
+        console.error('test round failed', e);
+        game.cancel();
+        await this.finishTest({ cancelled: true, standings: [], questionCount: 0 });
+      });
+    return null;
+  }
+
+  private async finishTest(res: GameResult): Promise<void> {
+    try {
+      if (res.cancelled) {
+        await this.say(TEST_ROUND_CANCELLED);
+        return;
+      }
+      await this.say(leaderboardText(`${TEST_ROUND_TITLE} results`, res.standings, res.questionCount));
+      await this.say(TEST_ROUND_ENDED);
+    } finally {
+      this.game = null;
+      this.afterGame();
+    }
   }
 
   private async finishPaid(roundId: number, potMicro: number, res: GameResult): Promise<void> {

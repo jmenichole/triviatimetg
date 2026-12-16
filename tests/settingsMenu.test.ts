@@ -28,6 +28,7 @@ function deps(admin: boolean) {
     current: vi.fn(() => '5%'),
     apply: vi.fn((key: string, args: string) => `applied ${key}=${args}`),
     cancel: vi.fn((kind: string) => `cancelled ${kind}`),
+    startTest: vi.fn((): string | null => null),
     topics: () => topics,
   };
   return d as typeof d & SettingsDeps;
@@ -48,6 +49,7 @@ describe('settings callback data', () => {
       { type: 'askCancel', kind: 'big' },
       { type: 'confirmCancel', kind: 'round' },
       { type: 'confirmCancel', kind: 'big' },
+      { type: 'testRound' },
     ];
     for (const a of actions) {
       const data = settingsCallbackData(a);
@@ -65,7 +67,7 @@ describe('settings callback data', () => {
   it('menu has all seven settings plus both cancels, and every button parses', () => {
     const b = buttons(menuKeyboard());
     const labels = b.map((x) => x.text).join('|');
-    for (const l of ['Entry price', 'Minimum pot', 'House cut', 'Topic', 'Big Game threshold', 'Big Game countdown', 'Big Game split', 'Cancel round', 'Cancel Big Game']) {
+    for (const l of ['Entry price', 'Minimum pot', 'House cut', 'Topic', 'Big Game threshold', 'Big Game countdown', 'Big Game split', 'Cancel round', 'Cancel Big Game', 'Test round (free)']) {
       expect(labels).toContain(l);
     }
     for (const x of b) expect(parseSettingsCallback(x.callback_data)).not.toBeNull();
