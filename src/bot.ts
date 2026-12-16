@@ -47,10 +47,13 @@ import {
 import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
 import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
 import { applyTip } from './tipLedger';
+import { CHAT_MODE_PLAY_TOAST, ensurePinnedWelcome, PIN_RIGHTS_TIP, PLAY_CALLBACK, RULES_CALLBACK, welcomeKeyboard, WelcomeResult, welcomeText } from './welcome';
 import { isGroupWalletMessage, ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
 
 const AUTO_START_DELAY_MS = 30_000;
 const COUNTDOWN_TICK_MS = 30_000;
+/** The welcome's Rules button posts the rules at most this often per chat (no spam when many tap it). */
+const RULES_BUTTON_COOLDOWN_MS = 60_000;
 
 interface BigLobbyState {
   roundId: number;
@@ -92,6 +95,11 @@ export class TriviaBot implements ArenaSource {
   private adminTipSent = new Set<number>();
   /** Admins asked by /settings to reply with a new value. */
   private readonly prompts = new PendingPrompts();
+  /** Groups already told (this process) that the welcome could not be pinned. */
+  private pinTipSent = new Set<number>();
+  /** One welcome check at a time, so adoption and startup cannot both post. */
+  private welcomeInFlight: Promise<WelcomeResult | null> | null = null;
+  private rulesPostedAt = new Map<number, number>();
 
   constructor(
     private readonly config: Config,
@@ -262,6 +270,7 @@ export class TriviaBot implements ArenaSource {
       console.log(`Adopted game group ${ctx.chat.id}.`);
       this.admins.invalidate(ctx.chat.id);
       await this.say(SETUP_DONE_TEXT).catch(() => undefined);
+      await this.ensureWelcome({ ctx }).catch((e) => console.warn('Welcome failed:', (e as Error).message));
       await this.maybeAdminTip();
       setTimeout(() => {
         this.maybeTriggerBig();
@@ -277,6 +286,53 @@ export class TriviaBot implements ArenaSource {
     }
     await this.bot.api.leaveChat(ctx.chat.id).catch(() => undefined);
     return false;
+  }
+
+  /** The bot's own user id (from bot.init(), cached, or getMe). */
+  private async ownId(): Promise<number> {
+    if (this.bot.isInited()) return this.bot.botInfo.id;
+    if (this.botId === null) this.botId = (await this.bot.api.getMe()).id;
+    return this.botId;
+  }
+
+  /** Mini App link for the welcome's Play button, or null in chat mode. */
+  private welcomePlayLink(): string | null {
+    if (!this.miniApp || !this.bot.isInited()) return null;
+    const link = this.linkConfig();
+    return link ? miniAppLink(link, null) : null;
+  }
+
+  /**
+   * Posts and pins the short "how to play" welcome in the game group, unless the pinned message already
+   * is the bot's welcome (or `force`, from /pin). A refused pin keeps the message and tips the admin once.
+   */
+  async ensureWelcome(opts: { force?: boolean; ctx?: Context } = {}): Promise<WelcomeResult | null> {
+    if (this.welcomeInFlight) await this.welcomeInFlight.catch(() => null);
+    const run = async (): Promise<WelcomeResult | null> => {
+      const chatId = this.groupId;
+      if (chatId === null) return null;
+      const res = await ensurePinnedWelcome(this.bot.api as never, chatId, await this.ownId(), {
+        text: welcomeText(this.s.questionsPerRound),
+        keyboard: welcomeKeyboard(this.welcomePlayLink()),
+        force: opts.force,
+      });
+      if (res === 'pin_failed' && (opts.force || (!this.pinTipSent.has(chatId) && !this.store.getSetting(`pinTipShown:${chatId}`)))) {
+        this.pinTipSent.add(chatId);
+        this.store.setSetting(`pinTipShown:${chatId}`, '1');
+        const msgId = opts.ctx?.message?.message_id;
+        await this.bot.api
+          .sendMessage(chatId, `💡 ${PIN_RIGHTS_TIP}`, msgId ? { reply_parameters: { message_id: msgId, allow_sending_without_reply: true } } : {})
+          .catch(() => undefined);
+      }
+      return res;
+    };
+    const p = run();
+    this.welcomeInFlight = p;
+    try {
+      return await p;
+    } finally {
+      if (this.welcomeInFlight === p) this.welcomeInFlight = null;
+    }
   }
 
   private say(text: string, extra: Record<string, unknown> = {}) {
@@ -405,6 +461,13 @@ export class TriviaBot implements ArenaSource {
 
     admin('cancelbig', (ctx) => ctx.reply(this.cancelGame('big')));
 
+    // Hidden admin command: post and pin the how-to-play welcome again.
+    admin('pin', async (ctx) => {
+      if (!this.inGroup(ctx)) return ctx.reply('Run this in the game group.');
+      const res = await this.ensureWelcome({ force: true, ctx });
+      if (res === 'send_failed') return ctx.reply('I could not post the welcome. Check that I can send messages here.');
+    });
+
     admin('settings', (ctx) => ctx.reply(menuText(), { parse_mode: 'HTML', reply_markup: menuKeyboard() }));
 
     admin('markpaid', (ctx, args) => {
@@ -452,6 +515,19 @@ export class TriviaBot implements ArenaSource {
       if (!this.game || this.game.roundId !== Number(rid)) return ctx.answerCallbackQuery({ text: 'This game is over.' });
       return ctx.answerCallbackQuery({ text: this.game.answer(ctx.from.username, Number(q), Number(opt)) });
     });
+
+    // Welcome buttons. Rules posts the rules in the chat, at most once a minute per chat.
+    b.callbackQuery(RULES_CALLBACK, async (ctx) => {
+      const chatId = ctx.chat?.id;
+      const last = chatId === undefined ? undefined : this.rulesPostedAt.get(chatId);
+      if (chatId === undefined || (last !== undefined && Date.now() - last < RULES_BUTTON_COOLDOWN_MS)) {
+        return ctx.answerCallbackQuery({ text: 'Rules were just posted above ⬆️ (or type /rules).' });
+      }
+      this.rulesPostedAt.set(chatId, Date.now());
+      await ctx.answerCallbackQuery().catch(() => undefined);
+      await ctx.reply(rulesText(this.s, this.config), { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => undefined);
+    });
+    b.callbackQuery(PLAY_CALLBACK, (ctx) => ctx.answerCallbackQuery({ text: CHAT_MODE_PLAY_TOAST, show_alert: true }));
 
     b.callbackQuery(/^st:/, async (ctx) => {
       const r = await handleSettingsTap(this.settingsDeps(), ctx.from.id, ctx.callbackQuery.data);
@@ -1034,7 +1110,10 @@ export class TriviaBot implements ArenaSource {
     const notes = this.recover();
     if (notes.length && this.groupId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
     if (this.groupId === null) console.log('No game group yet: waiting to be added to a group.');
-    else void this.maybeAdminTip();
+    else {
+      await this.ensureWelcome().catch((e) => console.warn('Welcome failed:', (e as Error).message));
+      void this.maybeAdminTip();
+    }
     void this.bot.start({
       allowed_updates: ['message', 'callback_query', 'my_chat_member'],
       onStart: (me) => {
