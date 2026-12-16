@@ -33,7 +33,29 @@ export interface Config {
   bigGameTag: string;
   dbPath: string;
   questionsPath: string;
+  /** HTTPS base URL of this service (the Mini App). Null: rounds are answered in the chat as before. */
+  publicUrl: string | null;
+  /** HTTP port for the Mini App, API and health check. */
+  port: number;
+  /** Short name of the Mini App created with BotFather /newapp. Null: use the Main Mini App link. */
+  miniAppShortName: string | null;
+  /** Mini App rounds: wait before question 1 so players can open the app. */
+  miniAppLeadMs: number;
   defaults: Settings;
+}
+
+/** Validates PUBLIC_URL: must be https (Telegram requires it). Returns the URL without a trailing slash. */
+export function parsePublicUrl(raw: string | undefined): string | null {
+  const v = raw?.trim();
+  if (!v) return null;
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    throw new Error(`PUBLIC_URL must be an https URL, got "${v}"`);
+  }
+  if (u.protocol !== 'https:') throw new Error('PUBLIC_URL must start with https:// (Telegram Mini Apps require HTTPS)');
+  return u.toString().replace(/\/+$/, '');
 }
 
 export const DEFAULT_ENTRY_PRICE = '0.25';
@@ -51,6 +73,13 @@ function int(env: NodeJS.ProcessEnv, key: string, fallback: number, min: number,
   const raw = env[key]?.trim();
   const v = raw ? Number(raw) : fallback;
   if (!Number.isInteger(v) || v < min || v > max) throw new Error(`${key} must be an integer ${min}-${max}`);
+  return v;
+}
+
+function miniAppName(raw: string | undefined): string | null {
+  const v = raw?.trim().replace(/^\//, '');
+  if (!v) return null;
+  if (!/^[A-Za-z0-9_]{3,30}$/.test(v)) throw new Error('MINIAPP_SHORT_NAME must be the 3-30 character short name from BotFather /newapp');
   return v;
 }
 
@@ -78,6 +107,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
     bigGameTag: env.BIG_GAME_TAG?.trim() || '#biggame',
     dbPath: env.DB_PATH?.trim() || './data/trivia.db',
     questionsPath: env.QUESTIONS_PATH?.trim() || './data/questions.json',
+    publicUrl: parsePublicUrl(env.PUBLIC_URL),
+    port: int(env, 'PORT', 8080, 1, 65535),
+    miniAppShortName: miniAppName(env.MINIAPP_SHORT_NAME),
+    miniAppLeadMs: int(env, 'MINIAPP_LEAD_SECONDS', 20, 0, 120) * 1000,
     defaults: {
       entryPriceMicro: amount(env, 'ENTRY_PRICE', DEFAULT_ENTRY_PRICE),
       minPotMicro: amount(env, 'MIN_POT', DEFAULT_MIN_POT),

@@ -12,14 +12,18 @@ RUN npm run build && npm prune --omit=dev
 FROM node:20-bookworm-slim
 ENV NODE_ENV=production \
     DB_PATH=/var/lib/trivia/trivia.db \
-    QUESTIONS_PATH=/app/data/questions.json
+    QUESTIONS_PATH=/app/data/questions.json \
+    PORT=8080
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY data/questions.json ./data/questions.json
 COPY assets ./assets
+COPY public ./public
 RUN mkdir -p /var/lib/trivia && chown -R node:node /var/lib/trivia
 USER node
 VOLUME ["/var/lib/trivia"]
+# Mini App, its API and /healthz.
+EXPOSE 8080
 CMD ["node", "dist/index.js"]

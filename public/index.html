@@ -1,0 +1,51 @@
+<!-- Copyright (c) 2026 Jamie Vargas. All rights reserved. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Degen Arena</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main id="app">
+      <header class="brand">
+        <img src="/logo.jpg" alt="Degen Arena" class="logo" width="44" height="44" />
+        <div class="brand-text">
+          <div class="brand-name">Degen Arena</div>
+          <div id="round-title" class="muted">Trivia</div>
+        </div>
+        <div class="score" aria-live="polite">
+          <div class="score-num" id="my-score">0</div>
+          <div class="muted small">score</div>
+        </div>
+      </header>
+
+      <section id="status" class="card center">
+        <div id="status-title" class="status-title">Loading…</div>
+        <div id="status-sub" class="muted"></div>
+      </section>
+
+      <section id="play" class="hidden">
+        <div class="meta">
+          <span id="q-count" class="pill">Q1/10</span>
+          <span id="timer" class="timer" aria-live="off">15</span>
+        </div>
+        <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+        <h1 id="question" class="question"></h1>
+        <div id="options" class="options" role="group" aria-label="Answers"></div>
+        <div id="feedback" class="feedback muted" aria-live="polite"></div>
+      </section>
+
+      <section id="join" class="hidden center">
+        <button id="join-btn" class="primary">Join free</button>
+        <div class="muted small">Free to play. No purchase necessary.</div>
+      </section>
+
+      <footer class="muted small center foot">Most correct wins, fastest breaks ties. Skill only, no chance.</footer>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
