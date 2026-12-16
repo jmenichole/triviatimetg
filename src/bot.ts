@@ -160,7 +160,18 @@ export class TriviaBot {
       }
       return false;
     }
-    const res = await this.group.consider(ctx.chat, (id) => this.ownerIsAdminOf(id));
+    let res = await this.group.consider(ctx.chat, (id) => this.ownerIsAdminOf(id));
+    if (res === 'locked') {
+      // A stale binding (an old group, or one the owner no longer runs) must not block the owner's group.
+      const cur = this.group.current();
+      if (cur !== null && !this.busy() && !(await this.ownerIsAdminOf(cur)) && (await this.ownerIsAdminOf(ctx.chat.id))) {
+        if (this.group.release(cur)) {
+          console.log(`Released stale game group ${cur}.`);
+          this.admins.invalidate(cur);
+          res = await this.group.consider(ctx.chat, (id) => this.ownerIsAdminOf(id));
+        }
+      }
+    }
     if (res === 'adopted') {
       console.log(`Adopted game group ${ctx.chat.id}.`);
       this.admins.invalidate(ctx.chat.id);
