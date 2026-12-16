@@ -47,9 +47,16 @@ CREATE TABLE IF NOT EXISTS pool_ledger (
   round_id INTEGER,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS dad_pool_ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  amount_micro INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  round_id INTEGER,
+  created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS rounds (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('paid','big')),
+  kind TEXT NOT NULL CHECK (kind IN ('paid','big','dad')),
   status TEXT NOT NULL,
   entry_price_micro INTEGER NOT NULL DEFAULT 0,
   cut_bps INTEGER NOT NULL DEFAULT 0,
@@ -80,9 +87,15 @@ CREATE TABLE IF NOT EXISTS payouts (
 );
 `;
 
+/** paid = entry round, big = sponsored trivia freeroll, dad = Degens Against Decency with a sponsored prize. */
+export type RoundKind = 'paid' | 'big' | 'dad';
+
+/** Which sponsor pool a tagged tip feeds. */
+export type SponsorPool = 'big' | 'dad';
+
 export interface RoundRow {
   id: number;
-  kind: 'paid' | 'big';
+  kind: RoundKind;
   status: string;
   entry_price_micro: number;
   cut_bps: number;
@@ -102,6 +115,28 @@ export interface PayoutRow {
   status: string;
 }
 
+/** Older databases only allow paid/big rounds. Rebuild the table once so dad rounds fit, keeping every row. */
+function migrateRoundKinds(db: Database.Database): void {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='rounds'").get() as { sql: string } | undefined;
+  if (!row || row.sql.includes("'dad'")) return;
+  db.transaction(() => {
+    db.exec(`CREATE TABLE rounds_v2 (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL CHECK (kind IN ('paid','big','dad')),
+      status TEXT NOT NULL,
+      entry_price_micro INTEGER NOT NULL DEFAULT 0,
+      cut_bps INTEGER NOT NULL DEFAULT 0,
+      gross_micro INTEGER NOT NULL DEFAULT 0,
+      pot_micro INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      ended_at INTEGER
+    )`);
+    db.exec('INSERT INTO rounds_v2 SELECT id,kind,status,entry_price_micro,cut_bps,gross_micro,pot_micro,created_at,ended_at FROM rounds');
+    db.exec('DROP TABLE rounds');
+    db.exec('ALTER TABLE rounds_v2 RENAME TO rounds');
+  })();
+}
+
 export class Store {
   constructor(readonly db: Database.Database) {}
 
@@ -112,6 +147,8 @@ export class Store {
     db.exec(SCHEMA);
     const tagCols = db.prepare('PRAGMA table_info(pending_tags)').all() as { name: string }[];
     if (!tagCols.some((c) => c.name === 'topic')) db.exec('ALTER TABLE pending_tags ADD COLUMN topic TEXT');
+    if (!tagCols.some((c) => c.name === 'pool')) db.exec("ALTER TABLE pending_tags ADD COLUMN pool TEXT NOT NULL DEFAULT 'big'");
+    migrateRoundKinds(db);
     return new Store(db);
   }
 
@@ -187,18 +224,20 @@ export class Store {
       .run(t.dedupeKey, t.sender, t.amountMicro, t.kind, t.source, Date.now());
     return r.changes === 1;
   }
-  addPendingTag(sender: string, amountMicro: number, now = Date.now(), topic: string | null = null): void {
-    this.db.prepare('INSERT INTO pending_tags(sender,amount_micro,topic,created_at) VALUES(?,?,?,?)').run(sender.toLowerCase(), amountMicro, topic, now);
+  addPendingTag(sender: string, amountMicro: number, now = Date.now(), topic: string | null = null, pool: SponsorPool = 'big'): void {
+    this.db
+      .prepare('INSERT INTO pending_tags(sender,amount_micro,topic,pool,created_at) VALUES(?,?,?,?,?)')
+      .run(sender.toLowerCase(), amountMicro, topic, pool, now);
   }
-  /** Consume the oldest matching #biggame intent from this sender within the window. */
-  takePendingTag(sender: string, amountMicro: number, windowMs: number, now = Date.now()): { found: boolean; topic: string | null } {
+  /** Consume the oldest matching sponsor intent (#biggame or the DA&D tag) from this sender within the window. */
+  takePendingTag(sender: string, amountMicro: number, windowMs: number, now = Date.now()): { found: boolean; topic: string | null; pool: SponsorPool } {
     this.db.prepare('DELETE FROM pending_tags WHERE created_at < ?').run(now - windowMs);
     const r = this.db
-      .prepare('SELECT id, topic FROM pending_tags WHERE sender=? AND amount_micro=? ORDER BY created_at LIMIT 1')
-      .get(sender.toLowerCase(), amountMicro) as { id: number; topic: string | null } | undefined;
-    if (!r) return { found: false, topic: null };
+      .prepare('SELECT id, topic, pool FROM pending_tags WHERE sender=? AND amount_micro=? ORDER BY created_at LIMIT 1')
+      .get(sender.toLowerCase(), amountMicro) as { id: number; topic: string | null; pool: string } | undefined;
+    if (!r) return { found: false, topic: null, pool: 'big' };
     this.db.prepare('DELETE FROM pending_tags WHERE id=?').run(r.id);
-    return { found: true, topic: r.topic };
+    return { found: true, topic: r.topic, pool: r.pool === 'dad' ? 'dad' : 'big' };
   }
 
   // sponsor pool
@@ -211,6 +250,19 @@ export class Store {
   }
   poolNetForRound(roundId: number): number {
     const r = this.db.prepare('SELECT COALESCE(SUM(amount_micro),0) AS s FROM pool_ledger WHERE round_id=?').get(roundId) as { s: number };
+    return r.s;
+  }
+
+  // Degens Against Decency sponsor pool: separate from the Big Game pool, funded only by tagged sponsor tips
+  dadPoolBalance(): number {
+    const r = this.db.prepare('SELECT COALESCE(SUM(amount_micro),0) AS s FROM dad_pool_ledger').get() as { s: number };
+    return r.s;
+  }
+  dadPoolAdd(amountMicro: number, reason: string, roundId: number | null = null): void {
+    this.db.prepare('INSERT INTO dad_pool_ledger(amount_micro,reason,round_id,created_at) VALUES(?,?,?,?)').run(amountMicro, reason, roundId, Date.now());
+  }
+  dadPoolNetForRound(roundId: number): number {
+    const r = this.db.prepare('SELECT COALESCE(SUM(amount_micro),0) AS s FROM dad_pool_ledger WHERE round_id=?').get(roundId) as { s: number };
     return r.s;
   }
 
@@ -235,7 +287,7 @@ export class Store {
   }
 
   // rounds
-  createRound(r: { kind: 'paid' | 'big'; status: string; entryPriceMicro?: number; cutBps?: number; grossMicro?: number; potMicro?: number }): number {
+  createRound(r: { kind: RoundKind; status: string; entryPriceMicro?: number; cutBps?: number; grossMicro?: number; potMicro?: number }): number {
     const res = this.db
       .prepare('INSERT INTO rounds(kind,status,entry_price_micro,cut_bps,gross_micro,pot_micro,created_at) VALUES(?,?,?,?,?,?,?)')
       .run(r.kind, r.status, r.entryPriceMicro ?? 0, r.cutBps ?? 0, r.grossMicro ?? 0, r.potMicro ?? 0, Date.now());

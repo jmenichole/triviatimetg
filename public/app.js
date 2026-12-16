@@ -70,6 +70,7 @@
     state = s;
     receivedAt = Date.now();
     render();
+    if (s && s.dad) return schedule(1000);
     var g = s && s.game;
     if (!g) return schedule(s && s.upcoming ? 5000 : 4000);
     // Fetch right when the server says the next question opens; otherwise ~1/s.
@@ -85,6 +86,8 @@
   }
 
   function tick() {
+    var d = state && state.dad;
+    if (d && d.msLeft !== null) $('dad-timer').textContent = String(Math.ceil(Math.max(0, d.msLeft - (Date.now() - receivedAt)) / 1000));
     var g = state && state.game;
     if (!g) return;
     if (g.phase === 'question') {
@@ -105,8 +108,86 @@
     for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
   }
 
+  // ---- Degens Against Decency: your hand lives here; the server decides everything ----
+  var dadKey = '';
+
+  function dadBtn(label, text, onTap) {
+    var b = document.createElement('button');
+    b.className = 'opt';
+    b.type = 'button';
+    var l = document.createElement('span'); l.className = 'letter'; l.textContent = label;
+    var t = document.createElement('span'); t.className = 'label'; t.textContent = text;
+    b.appendChild(l); b.appendChild(t);
+    b.addEventListener('click', onTap);
+    return b;
+  }
+
+  function dadSend(path, body) {
+    if (sending) return;
+    sending = true;
+    haptic('tap');
+    api(path, { method: 'POST', body: body }).then(function (r) {
+      sending = false;
+      haptic(r.body && r.body.ok ? 'success' : 'error');
+      if (r.body && r.body.state) apply(r.body.state); else poll();
+      if (r.body && r.body.message) $('dad-note').textContent = r.body.message;
+    }).catch(function () {
+      sending = false;
+      $('dad-note').textContent = 'Network hiccup. Tap again.';
+      poll();
+    });
+  }
+
+  function renderDad(d) {
+    show('status', false);
+    show('play', false);
+    show('join', false);
+    show('dad', true);
+    $('round-title').textContent = 'Degens Against Decency';
+    $('my-score').textContent = '0';
+    d.scores.forEach(function (x) { if (state.me && x.username === state.me.username) $('my-score').textContent = String(x.score); });
+    $('dad-round').textContent = d.phase === 'lobby' ? 'Lobby' : 'Round ' + d.round + ' · first to ' + d.target;
+    $('dad-prompt').textContent = d.phase === 'lobby' ? 'Degens Against Decency' : (d.prompt || '');
+    var left = d.msLeft === null ? null : Math.max(0, d.msLeft - (Date.now() - receivedAt));
+    $('dad-timer').textContent = left === null ? '' : String(Math.ceil(left / 1000));
+    show('dad-join', !!d.canJoin);
+    var note = d.note;
+    if (d.phase === 'lobby') note += ' Free to play. ' + d.players + ' in.';
+    if (d.phase === 'submitting') note += ' ' + d.submitted + ' of ' + d.expected + ' in.';
+    if (d.phase === 'judging' && d.isJudge) note = 'Pick the funniest. No names, no bias.';
+    if (d.last && d.phase === 'between') note = d.last.winner ? 'Winner: ' + d.last.text + ' (@' + d.last.winner + ')' : (d.last.skipped === 'judge_timeout' ? 'Judge went AFK. Nobody scored.' : 'Nobody played. Next round.');
+    if (!$('dad-note').dataset.hold) $('dad-note').textContent = note;
+    var key = [d.gameId, d.round, d.phase, d.isJudge, d.mySubmission, d.hand.map(function (c) { return c.id; }).join(','), d.entries.length].join('|');
+    if (key !== dadKey) {
+      dadKey = key;
+      var box = $('dad-cards');
+      box.innerHTML = '';
+      if (d.phase === 'judging') {
+        d.entries.forEach(function (text, i) {
+          var b = dadBtn(String(i + 1), text, function () { dadSend('/api/dad/pick', { gameId: d.gameId, round: d.round, entry: i }); });
+          b.classList.add('entry');
+          b.disabled = !d.isJudge;
+          box.appendChild(b);
+        });
+      } else if (d.phase === 'submitting' && !d.isJudge) {
+        d.hand.forEach(function (c, i) {
+          var b = dadBtn(String(i + 1), c.text, function () { dadSend('/api/dad/play', { gameId: d.gameId, round: d.round, cardId: c.id }); });
+          b.disabled = !!d.mySubmission;
+          if (d.mySubmission === c.text) b.classList.add('picked');
+          box.appendChild(b);
+        });
+      }
+    }
+    $('dad-scores').textContent = d.phase === 'lobby' ? '' : d.scores.map(function (x) { return '@' + x.username + ' ' + x.score; }).join('   ');
+  }
+
   function render() {
     var s = state || {};
+    show('dad', !!s.dad);
+    if (s.dad) {
+      if (s.me && !s.me.username) { show('dad', false); status('Username needed', 'Set a Telegram username in Settings to play, then reopen.'); return; }
+      return renderDad(s.dad);
+    }
     var g = s.game;
     $('my-score').textContent = g ? String(g.myScore) : '0';
     show('join', !!(g && g.canJoin));
@@ -193,6 +274,8 @@
       poll();
     });
   }
+
+  $('dad-join').addEventListener('click', function () { dadSend('/api/dad/join', {}); });
 
   $('join-btn').addEventListener('click', function () {
     api('/api/join', { method: 'POST' }).then(function (r) {

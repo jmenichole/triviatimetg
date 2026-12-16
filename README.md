@@ -59,6 +59,11 @@ Never commit `.env`.
 | `BIG_GAME_MIN` | `50` | Sponsor pool that triggers a Big Game |
 | `BIG_GAME_COUNTDOWN_MINUTES` | `10` | Countdown before a Big Game starts |
 | `BIG_GAME_SPLITS` | `100` | 1st/2nd/3rd percents, e.g. `60,30,10` |
+| `DAD_TAG` | `#dad` | Tag that marks a Degens Against Decency sponsor tip |
+| `DAD_LOBBY_SECONDS` | `60` | DA&D lobby countdown before auto start |
+| `DAD_SUBMIT_SECONDS` | `60` | DA&D time to play a card |
+| `DAD_JUDGE_SECONDS` | `60` | DA&D time for the judge to pick |
+| `DAD_DECK_PATH` | `./data/dad-deck.json` | DA&D card deck |
 | `PUBLIC_URL` | (empty) | HTTPS base URL of this service. Set it to play rounds in the Mini App; empty keeps in-chat answering |
 | `PORT` | `8080` | HTTP port for the Mini App, its API and `/healthz` |
 | `MINIAPP_SHORT_NAME` | (empty) | Short name from BotFather `/newapp`. Empty uses the Main Mini App link |
@@ -174,6 +179,19 @@ The menus are kept short on purpose.
 | `/cancelbig` | Cancel a Big Game countdown or live game; pool is kept |
 
 ---
+
+## Degens Against Decency
+
+The second game. Free to play. No entry, no pot, no house cut. Players never pay.
+
+- Mini App only (needs `PUBLIC_URL`): hands must stay private, and a group chat cannot show a private hand. In chat mode `/dad` explains this and does nothing.
+- An admin opens a lobby with `/settings` > Start Degens Against Decency, or the hidden `/dad` (optional points to win: `/dad 7`, 1-15, remembered). Players tap Join (3 to 10). It starts when the admin taps Start now or when the lobby countdown ends. Fewer than 3: the game is called off.
+- Each round: one judge (rotates in join order), one prompt card. Everyone else plays one card from their 7-card hand in the Mini App. The judge gets no hand that round; their cards wait for next round.
+- The group sees the prompt, "X of Y answers in", then the answers shuffled with no names. The judge picks with the number buttons (or in the Mini App). That card's owner gets 1 point. First to the target wins (default 5).
+- Timers: players who miss the card timer sit the round out. A judge who misses the pick timer scores nobody. Two rounds in a row with no cards end the game.
+- Never runs at the same time as a trivia round or Big Game. `/cancelround` (or Cancel round in `/settings`) stops it.
+- Optional sponsored prize, same model as Big Games: tips to the vault tagged `#dad` (`DAD_TAG`) go to a separate DA&D pool, never to balances. `/credit @user 5 #dad` is the manual backup. When a game ends with a winner, the whole DA&D pool becomes a pending prize (shows in `/pending`, mark with `/markpaid` or the vault's tip confirmation). Exact tie splits it. Empty pool: bragging rights only, and nothing is written. A cancelled game leaves the pool for the next one.
+- Cards live in `data/dad-deck.json` (prompts use `_____` for the blank).
 
 ## Project layout
 ```

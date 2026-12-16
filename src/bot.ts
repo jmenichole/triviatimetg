@@ -49,7 +49,11 @@ import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics'
 import { applyTip } from './tipLedger';
 import { isTestTitle, TEST_ROUND_CANCELLED, TEST_ROUND_ENDED, TEST_ROUND_TITLE, TestRoundIds, testRoundIntro } from './testRound';
 import { CHAT_MODE_PLAY_TOAST, ensurePinnedWelcome, PIN_RIGHTS_TIP, PLAY_CALLBACK, RULES_CALLBACK, welcomeKeyboard, WelcomeResult, welcomeText } from './welcome';
-import { isGroupWalletMessage, ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
+import { hasTag, isGroupWalletMessage, ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
+import { DadDeck, loadDeck, Rng } from './dadDeck';
+import { clampTarget, DadUser, DadView, DEFAULT_TARGET, MAX_TARGET, MIN_TARGET } from './dadGame';
+import { DAD_JOIN, DAD_PICK, DAD_START, DadRunner } from './dadRunner';
+import { DAD_NAME, DAD_NEEDS_MINIAPP, dadJoinToast, dadPrizeLine, dadRulesBlock } from './dadTexts';
 
 const AUTO_START_DELAY_MS = 30_000;
 const COUNTDOWN_TICK_MS = 30_000;
@@ -103,12 +107,18 @@ export class TriviaBot implements ArenaSource {
   private rulesPostedAt = new Map<number, number>();
   /** In-memory IDs for free test rounds (never stored). */
   private readonly testIds = new TestRoundIds();
+  /** The Degens Against Decency game, from lobby to final pick. */
+  private dad: DadRunner | null = null;
+  private dadSeq = 0;
+  private dadDeckCache: DadDeck | null;
 
   constructor(
     private readonly config: Config,
     private readonly store: Store,
     private readonly bank: Question[],
+    private readonly opts: { dadDeck?: DadDeck; rng?: Rng; dadBetweenMs?: number } = {},
   ) {
+    this.dadDeckCache = opts.dadDeck ?? null;
     this.bot = new Bot(config.botToken);
     this.group = new GroupBinding(store, config.groupChatId);
     this.admins = new AdminResolver(config.adminIds, async (chatId) =>
@@ -350,6 +360,11 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         if (r.kind === 'paid') {
           for (const p of this.store.roundPlayers(r.id)) this.store.addBalance(p.username, p.charged_micro);
           notes.push(`Paid round #${r.id} was interrupted; entries returned to players' balances.`);
+        } else if (r.kind === 'dad') {
+          // DA&D prize rows are written and completed in one transaction, so this should never happen.
+          const reserved = -this.store.dadPoolNetForRound(r.id);
+          if (reserved > 0) this.store.dadPoolAdd(reserved, 'restore:interrupted', r.id);
+          notes.push(`${DAD_NAME} prize #${r.id} was interrupted; the DA&D pool was restored.`);
         } else {
           const reserved = -this.store.poolNetForRound(r.id);
           if (reserved > 0) this.store.poolAdd(reserved, 'restore:interrupted', r.id);
@@ -390,6 +405,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
           '/rules for how it works and the entry line to paste.',
           this.playerCommands().map((c) => `/${c.command}`).join(' · '),
           'Admins: /settings',
+          `Trivia for the pot, ${DAD_NAME} for free.`,
           '',
           await this.setupText(),
         ].join('\n'),
@@ -398,7 +414,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     );
     b.command('chatid', (ctx) => ctx.reply(`Chat ID: <code>${ctx.chat.id}</code>`, { parse_mode: 'HTML' }));
     b.command('rules', (ctx) =>
-      ctx.reply(`${rulesText(this.s, this.config)}\n\n${this.statusLine()}`, { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
+      ctx.reply(`${this.fullRules()}\n\n${this.statusLine()}`, { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
     );
 
     b.command('pot', (ctx) => {
@@ -472,6 +488,13 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
 
     admin('cancelbig', (ctx) => ctx.reply(this.cancelGame('big')));
 
+    // Hidden admin command: open a Degens Against Decency lobby. Free to play. Optional target score: /dad 7
+    admin('dad', async (ctx, args) => {
+      if (!this.inGroup(ctx)) return ctx.reply('Run this in the game group.');
+      const err = this.startDad(args);
+      if (err) return ctx.reply(err);
+    });
+
     // Hidden admin command: post and pin the how-to-play welcome again.
     admin('pin', async (ctx) => {
       if (!this.inGroup(ctx)) return ctx.reply('Run this in the game group.');
@@ -510,11 +533,12 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     admin('credit', async (ctx, args) => {
       const m = /^@?([A-Za-z0-9_]{3,32})\s+([0-9.,]+)(.*)$/.exec(args);
       const amt = m ? parseAmount(m[2]) : null;
-      if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for a sponsor tip)`);
+      if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for a Big Game sponsor tip, ${esc(this.config.dadTag)} for a ${DAD_NAME} sponsor tip)`);
       const tagged = m[3].toLowerCase().includes(this.config.bigGameTag.toLowerCase());
+      const dadTagged = !tagged && hasTag(m[3], this.config.dadTag);
       const key = `admin:${ctx.message?.message_id}:${ctx.chat?.id}`;
       await this.handleTip(
-        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTag) },
+        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTag), dadTagged },
         key,
         'admin',
       );
@@ -536,9 +560,28 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       }
       this.rulesPostedAt.set(chatId, Date.now());
       await ctx.answerCallbackQuery().catch(() => undefined);
-      await ctx.reply(rulesText(this.s, this.config), { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => undefined);
+      await ctx.reply(this.fullRules(), { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => undefined);
     });
     b.callbackQuery(PLAY_CALLBACK, (ctx) => ctx.answerCallbackQuery({ text: CHAT_MODE_PLAY_TOAST, show_alert: true }));
+
+    // Degens Against Decency: Join, Start now (admins), and the judge's pick buttons.
+    b.callbackQuery(new RegExp(`^${DAD_JOIN}:(\\d+)$`), (ctx) => {
+      const gid = Number((ctx.match as RegExpMatchArray)[1]);
+      if (!this.dad || this.dad.gameId !== gid || !this.dad.isActive()) return ctx.answerCallbackQuery({ text: 'Joining is closed.' });
+      return ctx.answerCallbackQuery({ text: dadJoinToast(this.dad.join({ id: ctx.from.id, username: ctx.from.username })) });
+    });
+    b.callbackQuery(new RegExp(`^${DAD_START}:(\\d+)$`), async (ctx) => {
+      const gid = Number((ctx.match as RegExpMatchArray)[1]);
+      if (!(await this.admins.isAdmin(ctx.from.id, this.groupId))) return ctx.answerCallbackQuery({ text: 'Admins only.' });
+      if (!this.dad || this.dad.gameId !== gid || !this.dad.isActive()) return ctx.answerCallbackQuery({ text: 'That lobby is closed.' });
+      const err = await this.dad.startGame(false);
+      return ctx.answerCallbackQuery({ text: err ?? 'Dealing. Open your hand.' });
+    });
+    b.callbackQuery(new RegExp(`^${DAD_PICK}:(\\d+):(\\d+):(\\d+)$`), (ctx) => {
+      const [, gid, round, idx] = (ctx.match as RegExpMatchArray).map(Number);
+      if (!this.dad || this.dad.gameId !== gid) return ctx.answerCallbackQuery({ text: 'This game is over.' });
+      return ctx.answerCallbackQuery({ text: this.dad.pick({ id: ctx.from.id, username: ctx.from.username }, round, idx).message });
+    });
 
     b.callbackQuery(/^st:/, async (ctx) => {
       const r = await handleSettingsTap(this.settingsDeps(), ctx.from.id, ctx.callbackQuery.data);
@@ -590,12 +633,13 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       const msg = ctx.message;
       const text = msg.text ?? msg.caption ?? '';
       if (!text) return;
-      const parseOpts = { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTag };
+      const parseOpts = { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTag, dadTag: this.config.dadTag };
 
       // 1) A player's own "/tip ... @vault #biggame" command: remember the sponsor intent.
       if (this.inGroup(ctx) && ctx.from && !ctx.from.is_bot && ctx.from.username) {
         const cmd = parseTipCommand(text, parseOpts);
         if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), cmd.topic);
+        else if (cmd?.dadTagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), null, 'dad');
       }
 
       // 2) Wallet confirmation in the group. That post records the entry or marks a payout paid. No forward.
@@ -670,6 +714,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       apply: (key, args) => this.applySetting(key, args),
       cancel: (kind) => this.cancelGame(kind),
       startTest: () => this.startTestRound(),
+      startDad: () => this.startDad(''),
       topics: () => listTopics(this.bank).map((x) => ({ key: x.key, label: x.label })),
     };
   }
@@ -677,6 +722,10 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
   /** Shared by /cancelround, /cancelbig and the /settings cancel buttons. */
   cancelGame(kind: CancelKind): string {
     if (kind === 'round') {
+      if (this.dad?.isActive()) {
+        this.dad.cancel();
+        return `Cancelling ${DAD_NAME}. Nobody paid to play, so nothing to refund.`;
+      }
       if (!this.game || !this.game.isRunning() || this.game.title.startsWith('Big Game')) return 'No paid round is running. (Use /cancelbig for a Big Game.)';
       this.game.cancel();
       if (isTestTitle(this.game.title)) return 'Cancelling the test round. Nothing was charged.';
@@ -802,6 +851,10 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       await reply(t);
       if (this.groupId !== null) await this.say(t);
       this.scheduleAutoStart();
+    } else if (out.status === 'dad_sponsor') {
+      const t = `${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the ${DAD_NAME} prize (donation only, no entries). ${dadPrizeLine(out.poolMicro, this.config.token)}`;
+      await reply(t);
+      if (this.groupId !== null) await this.say(t);
     } else {
       const s = this.s;
       const topicNote = out.topic
@@ -816,10 +869,117 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     }
   }
 
+  // ---------------- Degens Against Decency ----------------
+
+  /** Trivia rules plus the Degens Against Decency block (with the current sponsored prize). */
+  private fullRules(): string {
+    return `${rulesText(this.s, this.config)}\n\n${dadRulesBlock({
+      target: this.dadTarget(),
+      poolMicro: this.store.dadPoolBalance(),
+      token: this.config.token,
+      vaultUsername: this.config.vaultUsername,
+      dadTag: this.config.dadTag,
+    })}`;
+  }
+
+  private dadTarget(): number {
+    const v = Number(this.store.getSetting('dadTarget'));
+    return Number.isInteger(v) && v > 0 ? clampTarget(v) : DEFAULT_TARGET;
+  }
+
+  private dadDeck(): DadDeck {
+    if (!this.dadDeckCache) this.dadDeckCache = loadDeck(this.config.dadDeckPath);
+    return this.dadDeckCache;
+  }
+
+  /**
+   * Opens a Degens Against Decency lobby in the game group. Free to play: nothing is charged, ever.
+   * Needs Mini App mode, because hands must stay private and the group chat cannot show them.
+   * `args` may set the target score (1-15), remembered for next time. Returns an error, or null.
+   */
+  startDad(args: string): string | null {
+    if (!this.miniApp || !this.linkConfig()) return DAD_NEEDS_MINIAPP;
+    if (this.groupId === null) return 'No game group yet: add me to your group first.';
+    const a = args.trim();
+    if (a) {
+      const n = Number(a);
+      if (!Number.isInteger(n) || n < MIN_TARGET || n > MAX_TARGET) return `Usage: /dad 5   (points to win, ${MIN_TARGET}-${MAX_TARGET})`;
+      this.store.setSetting('dadTarget', String(n));
+    }
+    if (this.busy()) return 'A game is already in progress.';
+    if (this.autoTimer) return 'A paid round is about to start. Run this after it.';
+    let deck: DadDeck;
+    try {
+      deck = this.dadDeck();
+    } catch (e) {
+      console.error('dad deck failed', (e as Error).message);
+      return 'The card deck did not load. Check data/dad-deck.json.';
+    }
+    const link = this.linkConfig()!;
+    const runner: DadRunner = new DadRunner(
+      Math.floor(Date.now() / 1000) * 100 + (++this.dadSeq % 100),
+      {
+        io: {
+          say: (text, kb) => this.say(text, kb ? { reply_markup: kb } : {}),
+          edit: (id, text, kb) =>
+            this.bot.api.editMessageText(this.chatId, id, text, { parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(kb ? { reply_markup: kb } : {}) }),
+          openButton: () => ({ label: 'Open your hand', url: miniAppLink(link, null) }),
+        },
+        store: this.store,
+        deck,
+        token: this.config.token,
+        vaultUsername: this.config.vaultUsername,
+        dadTag: this.config.dadTag,
+        payoutDecimals: this.s.payoutDecimals,
+        lobbyMs: this.config.dadLobbyMs,
+        submitMs: this.config.dadSubmitMs,
+        judgeMs: this.config.dadJudgeMs,
+        betweenMs: this.opts.dadBetweenMs,
+        rng: this.opts.rng,
+        onEnd: () => {
+          if (this.dad === runner) this.dad = null;
+          this.afterGame();
+        },
+      },
+      this.dadTarget(),
+    );
+    this.dad = runner;
+    runner.openLobby().catch((e) => {
+      console.error('dad lobby failed', e);
+      runner.cancel();
+    });
+    return null;
+  }
+
+  /** The live Degens Against Decency game, for tests and the Mini App. */
+  currentDad(): DadRunner | null {
+    return this.dad;
+  }
+
+  dadView(u: DadUser): DadView | null {
+    return this.dad?.isActive() ? this.dad.view(u) : null;
+  }
+
+  dadJoin(u: DadUser): { ok: boolean; message: string } {
+    if (!this.dad?.isActive()) return { ok: false, message: 'No game to join.' };
+    const r = this.dad.join(u);
+    return { ok: r === 'joined' || r === 'already', message: dadJoinToast(r) };
+  }
+
+  dadPlay(u: DadUser, gameId: number, round: number, cardId: string): { ok: boolean; code?: string; message: string } {
+    if (!this.dad || this.dad.gameId !== gameId) return { ok: false, code: 'closed', message: 'This game is over.' };
+    return this.dad.play(u, round, cardId);
+  }
+
+  dadPick(u: DadUser, gameId: number, round: number, index: number): { ok: boolean; code?: string; message: string } {
+    if (!this.dad || this.dad.gameId !== gameId) return { ok: false, code: 'closed', message: 'This game is over.' };
+    return this.dad.pick(u, round, index);
+  }
+
   // ---------------- paid rounds ----------------
 
   private busy(): boolean {
-    return !!this.big || !!this.game?.isRunning();
+    return !!this.big || !!this.game?.isRunning() || !!this.dad?.isActive();
   }
 
   private scheduleAutoStart(): void {
@@ -1009,7 +1169,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       poolMicro: pool,
       minMicro: s.bigMinMicro,
       phase: this.big ? 'countdown' : this.game?.isRunning() && this.game.title.startsWith('Big Game') ? 'running' : 'idle',
-      otherGameRunning: !!this.game?.isRunning(),
+      otherGameRunning: !!this.game?.isRunning() || !!this.dad?.isActive(),
     });
     if (!ready) return;
     if (this.autoTimer) {

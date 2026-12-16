@@ -19,6 +19,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY data/questions.json ./data/questions.json
+COPY data/dad-deck.json ./data/dad-deck.json
 COPY assets ./assets
 COPY public ./public
 RUN mkdir -p /var/lib/trivia && chown -R node:node /var/lib/trivia

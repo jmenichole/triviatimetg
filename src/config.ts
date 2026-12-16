@@ -31,6 +31,14 @@ export interface Config {
   cctipUsername: string;
   token: string;
   bigGameTag: string;
+  /** Sponsor tips with this tag fund the Degens Against Decency prize pool (default #dad). */
+  dadTag: string;
+  /** Degens Against Decency deck file. */
+  dadDeckPath: string;
+  /** Degens Against Decency timers. */
+  dadLobbyMs: number;
+  dadSubmitMs: number;
+  dadJudgeMs: number;
   dbPath: string;
   questionsPath: string;
   /** HTTPS base URL of this service (the Mini App). Null: rounds are answered in the chat as before. */
@@ -105,6 +113,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
     cctipUsername: (env.CCTIP_BOT_USERNAME?.trim() || 'cctip_bot').replace(/^@/, '').toLowerCase(),
     token: (env.TOKEN_SYMBOL?.trim() || 'USDC').toUpperCase(),
     bigGameTag: env.BIG_GAME_TAG?.trim() || '#biggame',
+    dadTag: env.DAD_TAG?.trim() || '#dad',
+    dadDeckPath: env.DAD_DECK_PATH?.trim() || './data/dad-deck.json',
+    dadLobbyMs: int(env, 'DAD_LOBBY_SECONDS', 60, 10, 600) * 1000,
+    dadSubmitMs: int(env, 'DAD_SUBMIT_SECONDS', 60, 15, 300) * 1000,
+    dadJudgeMs: int(env, 'DAD_JUDGE_SECONDS', 60, 15, 300) * 1000,
     dbPath: env.DB_PATH?.trim() || './data/trivia.db',
     questionsPath: env.QUESTIONS_PATH?.trim() || './data/questions.json',
     publicUrl: parsePublicUrl(env.PUBLIC_URL),

@@ -47,8 +47,15 @@ describe('parseTipConfirmation', () => {
 
 describe('parseTipCommand', () => {
   it('reads amount-first and recipient-first forms with the tag', () => {
-    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame', opts)).toEqual({ recipient: 'triviavault', amountMicro: 50_000_000, token: 'USDC', tagged: true, topic: null });
-    expect(parseTipCommand('/tip@cctip_bot @TriviaVault 0.25 USDC', opts)).toEqual({ recipient: 'triviavault', amountMicro: 250_000, token: 'USDC', tagged: false, topic: null });
+    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame', opts)).toEqual({ recipient: 'triviavault', amountMicro: 50_000_000, token: 'USDC', tagged: true, topic: null, dadTagged: false });
+    expect(parseTipCommand('/tip@cctip_bot @TriviaVault 0.25 USDC', opts)).toEqual({ recipient: 'triviavault', amountMicro: 250_000, token: 'USDC', tagged: false, topic: null, dadTagged: false });
+  });
+  it('reads the Degens Against Decency sponsor tag only when configured, and never as a Big Game tip', () => {
+    const d = { ...opts, dadTag: '#dad' };
+    expect(parseTipCommand('/tip 5 USDC @TriviaVault #dad', d)).toMatchObject({ tagged: false, dadTagged: true });
+    expect(parseTipCommand('/tip 5 USDC @TriviaVault #dad', opts)?.dadTagged).toBe(false);
+    expect(parseTipCommand('/tip 5 USDC @TriviaVault #dadjokes', d)?.dadTagged).toBe(false);
+    expect(parseTipCommand('/tip 5 USDC @TriviaVault #biggame #dad', d)).toMatchObject({ tagged: true, dadTagged: false });
   });
   it('reads a topic after the big-game tag and ignores one on an entry tip', () => {
     expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame Science', opts)?.topic).toBe('science');
