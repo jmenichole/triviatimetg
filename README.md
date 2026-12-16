@@ -1,4 +1,6 @@
-# 🎯 Trivia Time
+# 🏟️ Degen Arena
+
+Skill games for Telegram. Trivia is the first game; more (like Tip Off and Degens Against Decency) can plug in later.
 
 A Telegram skill-trivia bot for groups. Players pay entry with Cwallet tips through **@cctip_bot**, play timed multiple-choice rounds, and the winner is decided purely by **score, then speed**. A sponsored **Big Game** freeroll lets anyone fund a prize pool that the whole group plays for free.
 
@@ -10,7 +12,7 @@ Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
 ## ⚠️ Read before going live
 
-1. **A normal round uses the wallet confirmation in the group.** The player pastes one entry line (`/tip 0.25 USDC @YourVault`). @cctip_bot posts the confirmation in the group. Trivia Time reads that post (or a message sent via @cctip_bot) and credits the buy-in. The same kind of post from the vault to a winner marks the payout paid. Nobody forwards a receipt. If Telegram does not deliver the wallet bot’s message, an admin can `/credit @user 0.25` (or `/credit @user 50 #biggame`) after checking the vault. A forwarded confirmation still counts, but it is not part of a normal round.
+1. **A normal round uses the wallet confirmation in the group.** The player pastes one entry line (`/tip 0.25 USDC @YourVault`). @cctip_bot posts the confirmation in the group. Degen Arena reads that post (or a message sent via @cctip_bot) and credits the buy-in. The same kind of post from the vault to a winner marks the payout paid. Nobody forwards a receipt. If Telegram does not deliver the wallet bot’s message, an admin can `/credit @user 0.25` (or `/credit @user 50 #biggame`) after checking the vault. A forwarded confirmation still counts, but it is not part of a normal round.
 2. **Confirm the real @cctip_bot message format.** The tip parser (`src/tipParser.ts`) is isolated and unit tested, but its patterns are **guesses**. Before launch, send a real tip to the vault, copy @cctip_bot's exact confirmation text into `tests/tipParser.test.ts`, and adjust `CONFIRMATION_PATTERNS` until it passes. Also check whether the confirmation keeps a `#biggame` note. If it doesn't, the bot falls back to matching the sponsor's own `/tip ... #biggame` command (see Big Game below).
 3. **Legal.** Paid-entry prize contests are regulated differently by country and state. The bot posts "18+ only, void where prohibited, skill contest" and the Big Game says "Free to play. No purchase necessary.", but that isn't legal advice. Check the rules where your players are.
 
@@ -19,13 +21,13 @@ Copyright (c) 2026 Jamie Vargas. All rights reserved.
 ## Setup
 
 ### 1. Create the bot (BotFather)
-1. Open **@BotFather** → `/newbot` → pick a name ("Trivia Time") and a username. Copy the token.
+1. Open **@BotFather** → `/newbot` → pick a name ("Degen Arena") and a username. Copy the token.
 2. `/setprivacy` → choose your bot → **Disable**. The bot has to see players' `/tip ... #biggame` commands and forwarded confirmations in the group. You can also make it a group admin instead.
 3. Optional: `/setjoingroups` → Enable.
 
 ### 2. Set up the group
 1. Add **@cctip_bot** to the group (Cwallet's tip bot) and make sure tipping works there.
-2. Add your Trivia Time bot. Make it an **admin with "Pin messages"** so Big Game announcements can be pinned.
+2. Add your Degen Arena bot. Make it an **admin with "Pin messages"** so Big Game announcements can be pinned.
 3. In the group, send `/chatid` and put the number in `GROUP_CHAT_ID`.
 4. The **vault** is the Cwallet/Telegram account that receives tips (`VAULT_USERNAME`). The admin pays winners from it.
 5. Get your numeric Telegram user ID (for example from @userinfobot) and put it in `ADMIN_IDS`.
