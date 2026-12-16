@@ -29,6 +29,8 @@ Four steps. The bot configures the rest itself.
 
 Done. When the bot is added (or sees its first group message) it adopts that group as the game group, saves it, and posts "Degen Arena is set up here". It is then locked to that one group and politely declines others. The group's Telegram admins are the bot's admins. `/help` shows the setup status: group set, bot is admin, can pin.
 
+It also posts and pins (silently) a short "how to play" welcome with **▶️ Play** (opens the Mini App; in chat mode it explains rounds run in the chat) and **📜 Rules** buttons. On startup it checks the group's pinned message first and skips if its welcome is already pinned, so restarts do not pile up copies. If it cannot pin, the message stays and the admin gets a one-time tip to grant "Pin messages". Admins can send the hidden `/pin` to post and pin it again.
+
 If you add it without admin rights it posts a one-time tip asking to be made admin. Admin matters: Telegram only lets a bot in privacy mode see commands, so as a plain member it misses players' `/tip ... #biggame` commands and the wallet bot's confirmations, and it cannot pin Big Games. (Privacy mode cannot be changed through the Bot API. Making the bot an admin is the simple fix; `/setprivacy` → Disable in BotFather also works.)
 
 **Optional overrides**
@@ -190,6 +192,7 @@ src/
   db.ts           SQLite schema and queries
   config.ts       env loading and defaults
   groupSetup.ts   self-configuration: adopt/lock the game group, admins from the group, setup status
+  welcome.ts      pinned "how to play" welcome: copy, Play/Rules buttons, duplicate check, pin
   questions.ts    question bank loading and shuffling
   topics.ts       general trivia vs an alternate topic, and funder topics
   autopay.ts      match a vault /tip to a pending prize or refund
