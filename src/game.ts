@@ -137,6 +137,11 @@ export class TriviaGame {
     return this.running;
   }
 
+  /** Finished or cancelled. A game that is created but not yet running is not over (it is about to start). */
+  isOver(): boolean {
+    return this.cancelled || this.phase === 'done';
+  }
+
   cancel(): void {
     this.cancelled = true;
     this.open = false;

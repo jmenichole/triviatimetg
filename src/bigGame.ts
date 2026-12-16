@@ -53,6 +53,10 @@ export class BigGameLobby {
     return this.players.size;
   }
 
+  has(username: string | undefined): boolean {
+    return !!username && this.players.has(username.toLowerCase());
+  }
+
   usernames(): string[] {
     return [...this.players.keys()];
   }

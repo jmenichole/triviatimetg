@@ -16,6 +16,7 @@ import { Store } from './db';
 import { GameOptions, GameResult, TriviaGame } from './game';
 import { groupPlayKeyboard, miniAppLink, MiniAppLinkConfig, privatePlayKeyboard } from './miniapp';
 import type { ArenaSource } from './webServer';
+import { buildHome, HomeView, StartKind } from './home';
 import {
   ADMIN_TIP,
   AdminResolver,
@@ -92,6 +93,12 @@ export class TriviaBot implements ArenaSource {
   private game: TriviaGame | null = null;
   private big: BigLobbyState | null = null;
   private autoTimer: NodeJS.Timeout | null = null;
+  /** When the pending paid auto start fires (epoch ms); only meaningful while autoTimer is set. */
+  private autoAt = 0;
+  /** Pot or pool of the trivia game now running, for the Mini App home screen. */
+  private livePot: { roundId: number; micro: number } | null = null;
+  /** An Open Tab lobby is being announced (between the decision and this.big being set). */
+  private bigStarting = false;
   readonly group: GroupBinding;
   readonly admins: AdminResolver;
   private botId: number | null = null;
@@ -978,10 +985,108 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     return this.dad.pick(u, round, index);
   }
 
+  // ---------------- Mini App home screen ----------------
+
+  /** Same admin check as the admin chat commands: ADMIN_IDS, or an admin of the bound game group. */
+  isGroupAdmin(userId: number): Promise<boolean> {
+    return this.admins.isAdmin(userId, this.groupId);
+  }
+
+  /** Every game's status for one user, for the Mini App home screen. */
+  home(u: DadUser, isAdmin: boolean): HomeView {
+    const s = this.s;
+    const entrants = this.store.entrants(s.entryPriceMicro).length;
+    const pot = computePot(entrants, s.entryPriceMicro, s.cutBps);
+    const g = this.game && !this.game.isOver() ? this.game : null;
+    const gv = g ? g.view(u) : null;
+    const isOpenTab = !!g && g.title.startsWith(OPEN_TAB);
+    const players = g ? g.players.size + g.lateJoiners().size : 0;
+    const gamePot = g && this.livePot && this.livePot.roundId === g.roundId ? this.livePot.micro : null;
+    const dv = this.dad?.isActive() ? this.dad.view(u) : null;
+    return buildHome({
+      token: this.config.token,
+      vaultUsername: this.config.vaultUsername,
+      hasUsername: !!u.username,
+      isAdmin,
+      busy: this.busy(),
+      trivia: {
+        entryPriceMicro: s.entryPriceMicro,
+        minPotMicro: s.minPotMicro,
+        potMicro: pot.potMicro,
+        entrants,
+        autoStart: s.autoStart,
+        autoStartInMs: this.autoTimer ? Math.max(0, this.autoAt - Date.now()) : null,
+        myEntries: u.username ? entriesFor(this.store.balance(u.username), s.entryPriceMicro).entries : null,
+        live:
+          g && gv && !isOpenTab
+            ? { title: g.title, test: isTestTitle(g.title), phase: gv.phase, qIndex: gv.qIndex, total: gv.total, players, potMicro: gamePot, eligible: gv.eligible, canJoin: gv.canJoin, nextInMs: gv.nextInMs }
+            : null,
+      },
+      openTab: {
+        poolMicro: this.store.poolBalance(),
+        minMicro: s.bigMinMicro,
+        splitsBps: s.bigSplitsBps,
+        countdownMin: Math.round(s.bigCountdownMs / 60_000),
+        lobby: this.big ? { msLeft: Math.max(0, this.big.endsAt - Date.now()), joined: this.big.lobby.count(), poolMicro: this.big.poolMicro, iJoined: this.big.lobby.has(u.username) } : null,
+        live: g && gv && isOpenTab ? { title: g.title, players, poolMicro: gamePot, eligible: gv.eligible, canJoin: gv.canJoin } : null,
+      },
+      dad: {
+        poolMicro: this.store.dadPoolBalance(),
+        target: this.dadTarget(),
+        live: dv ? { phase: dv.phase, players: dv.players, round: dv.round, canJoin: dv.canJoin, isPlayer: dv.isPlayer } : null,
+      },
+    });
+  }
+
+  /**
+   * Admin start from the Mini App home screen. The web server has already checked admin from signed
+   * initData. Each kind goes through the same function as its chat command, so the overlap rules match.
+   */
+  startGame(kind: StartKind): string | null {
+    if (this.groupId === null) return 'No game group yet: add me to your group first.';
+    switch (kind) {
+      case 'trivia':
+        return this.startPaidRound();
+      case 'test':
+        return this.startTestRound();
+      case 'opentab':
+        return this.startOpenTab();
+      case 'dad':
+        return this.startDad('');
+    }
+  }
+
+  /** Opens the Open Tab countdown now, if the pool has reached the minimum and nothing else runs. */
+  startOpenTab(): string | null {
+    if (this.groupId === null) return 'No game group yet: add me to your group first.';
+    if (this.busy()) return 'A game is already in progress.';
+    const s = this.s;
+    const pool = this.store.poolBalance();
+    const short = poolShortfall(pool, s.bigMinMicro);
+    if (short > 0) return `${OPEN_TAB} pool is ${formatAmount(pool)} ${this.config.token}; it needs ${formatAmount(short)} more to start.`;
+    // Same priority as the automatic trigger: an Open Tab goes ahead of a pending paid auto start.
+    if (this.autoTimer) {
+      clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+    this.openBigLobby(pool).catch((e) => console.error('big lobby failed', e));
+    return null;
+  }
+
+  /** The group's Join free button, from the Mini App. */
+  openTabJoin(u: DadUser): { ok: boolean; message: string } {
+    if (!this.big) return { ok: false, message: 'Joining is closed.' };
+    const r = this.big.lobby.join(u.id, u.username);
+    if (r === 'joined') this.store.touchPlayer(u.username!, u.id);
+    const message = { joined: "You're in. Free to play. Don't choke.", already: "You're already in. Relax.", closed: 'Joining is closed.', no_username: 'Set a Telegram username to play.' }[r];
+    return { ok: r === 'joined' || r === 'already', message };
+  }
+
   // ---------------- paid rounds ----------------
 
   private busy(): boolean {
-    return !!this.big || !!this.game?.isRunning() || !!this.dad?.isActive();
+    // A game counts from the moment it is created (its intro is still being posted), not only once it runs.
+    return !!this.big || this.bigStarting || (!!this.game && !this.game.isOver()) || !!this.dad?.isActive();
   }
 
   private scheduleAutoStart(): void {
@@ -990,6 +1095,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     const n = this.store.entrants(s.entryPriceMicro).length;
     if (!paidRoundReady(n, s.entryPriceMicro, s.cutBps, s.minPotMicro)) return;
     this.say(`Pot's ready. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries.`, { reply_markup: this.entryKeyboard() }).catch(() => undefined);
+    this.autoAt = Date.now() + AUTO_START_DELAY_MS;
     this.autoTimer = setTimeout(() => {
       this.autoTimer = null;
       const err = this.startPaidRound();
@@ -1021,6 +1127,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       clearTimeout(this.autoTimer);
       this.autoTimer = null;
     }
+    this.livePot = { roundId, micro: pot.potMicro };
     const link = this.linkConfig();
     const kb = link ? groupPlayKeyboard(link, roundId) : undefined;
     const header = `<b>Round #${roundId}. Phones down, brains on.</b>\nPot: ${money(pot.potMicro, this.config.token)} · Topic: ${esc(topic.label)} · ${entrants.length} player${entrants.length === 1 ? '' : 's'}: ${entrants.map((e) => at(e.username)).join(', ')}\n${questions.length} questions, ${Math.round(s.questionMs / 1000)}s each. Entrants only.`;
@@ -1170,8 +1277,8 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     const ready = shouldTriggerBigGame({
       poolMicro: pool,
       minMicro: s.bigMinMicro,
-      phase: this.big ? 'countdown' : this.game?.isRunning() && this.game.title.startsWith(OPEN_TAB) ? 'running' : 'idle',
-      otherGameRunning: !!this.game?.isRunning() || !!this.dad?.isActive(),
+      phase: this.big || this.bigStarting ? 'countdown' : this.game && !this.game.isOver() && this.game.title.startsWith(OPEN_TAB) ? 'running' : 'idle',
+      otherGameRunning: (!!this.game && !this.game.isOver()) || !!this.dad?.isActive(),
     });
     if (!ready) return;
     if (this.autoTimer) {
@@ -1182,6 +1289,15 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
   }
 
   private async openBigLobby(poolMicro: number): Promise<void> {
+    this.bigStarting = true;
+    try {
+      await this.announceBigLobby(poolMicro);
+    } finally {
+      this.bigStarting = false;
+    }
+  }
+
+  private async announceBigLobby(poolMicro: number): Promise<void> {
     const s = this.s;
     const { roundId, topic } = this.store.tx(() => {
       const id = this.store.createRound({ kind: 'big', status: 'lobby', potMicro: poolMicro, grossMicro: poolMicro });
@@ -1243,6 +1359,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       this.store.setRoundStatus(st.roundId, 'running');
     });
     const players = st.lobby.usernames();
+    this.livePot = { roundId: st.roundId, micro: st.poolMicro };
     const questions = pickRound(st.topic.questions, s.questionsPerRound);
     const link = this.linkConfig();
     const kb = link ? groupPlayKeyboard(link, st.roundId) : undefined;
@@ -1263,7 +1380,12 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     const liveMsg = await this.say(
       kb ? `${header}\nTap <b>Play now</b> to open the game. Anyone can still join free. First question in ${Math.round(this.config.miniAppLeadMs / 1000)}s.` : header,
       kb ? { reply_markup: kb } : {},
-    );
+    ).catch((e) => {
+      // Never leave a created-but-unstarted game behind: it would block every other start.
+      game.cancel();
+      if (this.game === game) this.game = null;
+      throw e;
+    });
     progress.setMessage(liveMsg.message_id);
     let res: GameResult;
     try {

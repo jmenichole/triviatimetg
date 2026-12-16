@@ -30,7 +30,7 @@ describe('copy voice', () => {
   });
 
   it('says entry, never buy-in, in player-facing files', () => {
-    for (const f of ['src/texts.ts', 'src/welcome.ts', 'src/settingsMenu.ts', 'src/testRound.ts', 'src/dadTexts.ts', 'data/dad-deck.json', 'public/app.js', 'public/index.html']) {
+    for (const f of ['src/texts.ts', 'src/welcome.ts', 'src/settingsMenu.ts', 'src/testRound.ts', 'src/dadTexts.ts', 'src/home.ts', 'data/dad-deck.json', 'public/app.js', 'public/index.html']) {
       expect(readFileSync(f, 'utf8')).not.toMatch(/buy[- ]?in|bought in/i);
     }
   });

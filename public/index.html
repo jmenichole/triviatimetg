@@ -17,7 +17,8 @@
           <div class="brand-name">Degen Arena</div>
           <div id="round-title" class="muted">Trivia</div>
         </div>
-        <div class="score" aria-live="polite">
+        <button id="home-btn" class="ghost hidden" type="button">Home</button>
+        <div id="score-box" class="score" aria-live="polite">
           <div class="score-num" id="my-score">0</div>
           <div class="muted small">score</div>
         </div>
@@ -26,6 +27,10 @@
       <section id="status" class="card center">
         <div id="status-title" class="status-title">Loading…</div>
         <div id="status-sub" class="muted"></div>
+      </section>
+
+      <section id="home" class="hidden">
+        <div id="home-cards" class="home-cards"></div>
       </section>
 
       <section id="play" class="hidden">
@@ -51,12 +56,7 @@
         <div id="dad-scores" class="muted small scores"></div>
       </section>
 
-      <section id="join" class="hidden center">
-        <button id="join-btn" class="primary">Join free</button>
-        <div class="muted small">Free to play. No purchase necessary.</div>
-      </section>
-
-      <footer class="muted small center foot">Most correct wins. Fastest breaks ties. Skill, not luck.</footer>
+      <footer id="foot" class="muted small center foot">Most correct wins. Fastest breaks ties. Skill, not luck.</footer>
     </main>
     <script src="/app.js"></script>
   </body>
