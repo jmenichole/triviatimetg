@@ -1,4 +1,4 @@
-# 🏟️ Degen Arena
+# Degen Arena
 
 Skill games for Telegram. Trivia is the first game; more (like Tip Off and Degens Against Decency) can plug in later.
 
@@ -6,11 +6,11 @@ A Telegram skill-trivia bot for groups. Players pay entry with Cwallet tips thro
 
 Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
-> **The bot never moves money.** It has no wallet keys and no payment API. It reads the wallet bot’s confirmation in the game group. That message records a buy-in and marks a payout paid. The vault account still sends the winner’s tip itself.
+> **The bot never moves money.** It has no wallet keys and no payment API. It reads the wallet bot’s confirmation in the game group. That message records an entry and marks a payout paid. The vault account still sends the winner’s tip itself.
 
 ---
 
-## ⚠️ Read before going live
+## Read before going live
 
 1. **A normal round uses the wallet confirmation in the group.** The player pastes one entry line (`/tip 0.25 USDC @YourVault`). @cctip_bot posts the confirmation in the group. Degen Arena reads that post (or a message sent via @cctip_bot) and credits the buy-in. The same kind of post from the vault to a winner marks the payout paid. Nobody forwards a receipt. If Telegram does not deliver the wallet bot’s message, an admin can `/credit @user 0.25` (or `/credit @user 50 #biggame`) after checking the vault. A forwarded confirmation still counts, but it is not part of a normal round.
 2. **Confirm the real @cctip_bot message format.** The tip parser (`src/tipParser.ts`) is isolated and unit tested, but its patterns are **guesses**. Before launch, send a real tip to the vault, copy @cctip_bot's exact confirmation text into `tests/tipParser.test.ts`, and adjust `CONFIRMATION_PATTERNS` until it passes. Also check whether the confirmation keeps a `#biggame` note. If it doesn't, the bot falls back to matching the sponsor's own `/tip ... #biggame` command (see Big Game below).
@@ -29,7 +29,7 @@ Four steps. The bot configures the rest itself.
 
 Done. When the bot is added (or sees its first group message) it adopts that group as the game group, saves it, and posts "Degen Arena is set up here". It is then locked to that one group and politely declines others. The group's Telegram admins are the bot's admins. `/help` shows the setup status: group set, bot is admin, can pin.
 
-It also posts and pins (silently) a short "how to play" welcome with **▶️ Play** (opens the Mini App; in chat mode it explains rounds run in the chat) and **📜 Rules** buttons. On startup it checks the group's pinned message first and skips if its welcome is already pinned, so restarts do not pile up copies. If it cannot pin, the message stays and the admin gets a one-time tip to grant "Pin messages". Admins can send the hidden `/pin` to post and pin it again.
+It also posts and pins (silently) a short "how to play" welcome with **Play** (opens the Mini App; in chat mode it explains rounds run in the chat) and **Rules** buttons. On startup it checks the group's pinned message first and skips if its welcome is already pinned, so restarts do not pile up copies. If it cannot pin, the message stays and the admin gets a one-time tip to grant "Pin messages". Admins can send the hidden `/pin` to post and pin it again.
 
 If you add it without admin rights it posts a one-time tip asking to be made admin. Admin matters: Telegram only lets a bot in privacy mode see commands, so as a plain member it misses players' `/tip ... #biggame` commands and the wallet bot's confirmations, and it cannot pin Big Games. (Privacy mode cannot be changed through the Bot API. Making the bot an admin is the simple fix; `/setprivacy` → Disable in BotFather also works.)
 
@@ -52,7 +52,7 @@ Never commit `.env`.
 | `HOUSE_CUT_PERCENT` | `0` | Taken from the gross pot (0-50) |
 | `AUTO_START` | `true` | Start 30s after the pot reaches the minimum |
 | `QUESTIONS_PER_ROUND` | `10` | Questions per game |
-| `PAID_TOPIC` | `general` | Buy-in topic: `general`, or one category such as `Science` |
+| `PAID_TOPIC` | `general` | Entry-round topic: `general`, or one category such as `Science` |
 | `QUESTION_SECONDS` | `15` | Timer per question |
 | `PAYOUT_DECIMALS` | `2` | Payout lines are floored to this; dust stays in the vault |
 | `BIG_GAME_TAG` | `#biggame` | Tag that marks a sponsor tip |
@@ -126,13 +126,13 @@ fly scale count 1
 ## How it plays
 
 ### Paid rounds
-- Players paste one line, `ENTRY_PRICE` (default **0.25 USDC = 1 entry**) to the vault. `/pot` has a button that copies it. The wallet confirmation in the group is the buy-in. Every 0.25 USDC is one entry. Extra entries and partial credit carry over.
+- Players paste one line, `ENTRY_PRICE` (default **0.25 USDC = 1 entry**) to the vault. `/pot` has a button that copies it. The wallet confirmation in the group is the entry. Every 0.25 USDC is one entry. Extra entries and partial credit carry over.
 - **One entry per player per round.** Each round charges every player who has at least one entry. Playing more than once in the same round gives no advantage, so extra entries are used in later rounds.
 - **Pot = entrants × price − house cut.** `/pot` shows the pot and entrants. A round starts only when the pot reaches `MIN_POT`, through `/startround` or auto start.
 - N questions, each with a timer. With `PUBLIC_URL` set they are played in the Mini App (Play now button in the group); otherwise with inline A/B/C/D buttons in the chat. Only entrants can answer, one answer per question, and the first tap counts.
 - **Score = correct answers. Tiebreak = lowest total answer time.** An unanswered question counts as the full timer. An exact tie to the millisecond **splits the pot evenly**. **No randomness ever decides a winner.** Randomness only shuffles which questions appear and their order.
 - After the round the bot posts the leaderboard and the winner with the amount. **The vault account pays that winner in the group.** The wallet bot’s confirmation in the group marks the payout paid. The winner does not paste a line, and nobody forwards a receipt. `/markpaid <roundId>` remains an admin fallback. The bot never sends the tip itself.
-- Buy-in rounds use **general trivia**, or one **alternate topic** an admin sets with `/settopic` (a category in the question bank).
+- Entry rounds use **general trivia**, or one **alternate topic** an admin sets with `/settopic` (a category in the question bank).
 - If nobody gets a single answer right, there's no winner. The vault refunds each entrant in the group, and the wallet confirmation marks the refund paid.
 - `/cancelround` stops a running round and refunds each entrant in the group the same way.
 
@@ -152,7 +152,7 @@ The menus are kept short on purpose.
 
 **Admin menu (the game group's Telegram admins, plus `ADMIN_IDS` if set):** the player commands plus `/startround` `/pending` `/markpaid` `/settings`.
 
-**`/settings`** (admins only) shows buttons: Entry price, Minimum pot, House cut, Topic, Big Game threshold, Big Game countdown, Big Game split, Cancel round, Cancel Big Game. Tap one to see its current value, then tap a preset (house cut 0/5/10/15%, topic list, countdown, split) or reply to the bot's prompt with a new value. Cancel buttons ask "Are you sure?" first. Buttons run the same logic as the typed commands below.
+**`/settings`** (admins only) shows buttons: Cost to play, Pot needed to start, Your cut, Question topic, Free game: sponsor pot to start, Free game: start delay, Free game: prize split, Cancel round, Cancel Big Game, Test round (free). Tap one to see its current value, then tap a preset (house cut 0/5/10/15%, topic list, countdown, split) or reply to the bot's prompt with a new value. Cancel buttons ask "Are you sure?" first. Buttons run the same logic as the typed commands below.
 
 **Hidden but still working when typed:** `/pot` `/bigpool` `/topics` `/chatid` `/help`, and every admin command below.
 
@@ -162,14 +162,15 @@ The menus are kept short on purpose.
 | `/cancelround` | Cancel the running paid round; refunds entrants in the group |
 | `/markpaid <roundId>` | Admin fallback when a wallet confirmation was not seen |
 | `/pending` | List all unpaid payout lines |
-| `/setprice 0.25` | Entry price |
-| `/setmin 1.00` | Minimum pot |
-| `/setcut 5` | House cut percent (0-50) |
+| `/setprice 0.25` | Cost to play (per entry) |
+| `/setmin 1.00` | Pot needed to start |
+| `/setcut 5` | Your cut, percent (0-50) |
 | `/settopic Science` | Paid-round topic (`general` or one category) |
 | `/setbigmin 50` | Big Game pool threshold |
-| `/setcountdown 10` | Big Game countdown in minutes |
+| `/setcountdown 10` | Free game: start delay in minutes |
 | `/setbigsplit 60 30 10` | Big Game top-3 split (descending, totals 100) |
 | `/credit @user 0.25 [#biggame]` | Manually credit a tip you verified in the vault |
+| `/testround` | Free test round now: anyone plays, no entry, no pot, no payouts |
 | `/cancelbig` | Cancel a Big Game countdown or live game; pool is kept |
 
 ---

@@ -120,14 +120,14 @@
         var mins = Math.ceil(s.upcoming.startsInMs / 60000);
         status(s.upcoming.title + ' starts in ~' + mins + ' min', (s.upcoming.free ? 'Free to play. No purchase necessary. ' : '') + 'Keep this open or come back when it starts.');
       } else {
-        status('No game right now', 'Buy-ins happen in the group. When a round starts, tap Play now there.');
+        status('Nothing live right now', 'Grab an entry in the group. When a round starts, tap Play now there.');
       }
       return;
     }
     $('round-title').textContent = g.title;
-    if (g.phase === 'done') return status('Game over', 'Results are posted in the group.');
+    if (g.phase === 'done') return status('Game over', 'Results are in the group. Go gloat or cope.');
     if (!g.eligible && !g.canJoin) {
-      return status('Watching ' + g.title, 'Only players with an entry in this round can answer. Buy in from the group for the next one.');
+      return status('Watching ' + g.title, 'Only players with an entry can answer this one. Get an entry in the group for the next round.');
     }
     if (g.phase === 'lobby') {
       status(g.title + ' is about to start', 'First question in ' + Math.ceil((g.nextInMs || 0) / 1000) + 's');
@@ -169,7 +169,7 @@
       $('timer').textContent = '0';
       $('bar-fill').style.width = '0%';
       var right = g.myAnswer === g.reveal.answer;
-      $('feedback').textContent = (g.myAnswer === null ? 'No answer. ' : right ? 'Correct! ' : 'Not this time. ') + g.reveal.correctCount + ' got it.';
+      $('feedback').textContent = (g.myAnswer === null ? 'Too slow. ' : right ? 'Correct. ' : 'Nope. ') + g.reveal.correctCount + ' got it.';
     } else if (g.myAnswer !== null) {
       $('feedback').textContent = 'Locked in: ' + LETTERS[g.myAnswer];
     }
@@ -189,7 +189,7 @@
       else poll();
     }).catch(function () {
       sending = false;
-      $('feedback').textContent = 'Network error. Try again quickly.';
+      $('feedback').textContent = 'Network hiccup. Tap again, fast.';
       poll();
     });
   }

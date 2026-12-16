@@ -34,7 +34,8 @@ export function splitsText(bps: number[]): string {
 export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token' | 'bigGameTag'>): string {
   const vault = c.vaultUsername || 'VAULT';
   return [
-    '<b>🏟️ Degen Arena: Trivia Rules</b>',
+    '<b>Degen Arena: Trivia Rules</b>',
+    'Read these once. Then go embarrass your friends.',
     '',
     '<b>18+ only. Void where prohibited.</b> This is a skill contest: the winner is decided by score and speed, never by chance.',
     '',
@@ -63,9 +64,9 @@ export function rulesText(s: Settings, c: Pick<Config, 'vaultUsername' | 'token'
 
 export function potText(p: PotBreakdown, s: Settings, entrants: string[], token: string, autoStart: boolean): string {
   const lines = [
-    `<b>💰 Pot:</b> ${money(p.potMicro, token)}${p.cutMicro > 0 ? ` (gross ${money(p.grossMicro, token)}, house cut ${money(p.cutMicro, token)})` : ''}`,
+    `<b>Pot:</b> ${money(p.potMicro, token)}${p.cutMicro > 0 ? ` (gross ${money(p.grossMicro, token)}, house cut ${money(p.cutMicro, token)})` : ''}`,
     `<b>Entrants (${entrants.length}):</b> ${entrants.length ? entrants.map(at).join(', ') : 'none yet'}`,
-    `Minimum to start: ${money(s.minPotMicro, token)}${p.potMicro >= s.minPotMicro && p.entrants > 0 ? ' ✅ ready' : ''}`,
+    `Minimum to start: ${money(s.minPotMicro, token)}${p.potMicro >= s.minPotMicro && p.entrants > 0 ? ' (ready)' : ''}`,
     `Entry: ${money(s.entryPriceMicro, token)}. ${autoStart ? 'Auto start is on.' : 'An admin starts the round with /startround.'}`,
   ];
   return lines.join('\n');
@@ -82,7 +83,8 @@ export function bigAnnouncementText(opts: {
   topic?: string;
 }): string {
   const lines = [
-    '<b>🚨 BIG GAME INCOMING 🚨</b>',
+    '<b>BIG GAME INCOMING</b>',
+    'Free money for whoever paid attention in school.',
     '',
     `<b>Prize pool: ${money(opts.poolMicro, opts.token)}</b> (${splitsText(opts.splitsBps)})`,
   ];
@@ -90,8 +92,8 @@ export function bigAnnouncementText(opts: {
   lines.push(
     `<b>${FREE_TO_PLAY}</b> Tap Join to play. Anyone in the group can join.`,
     '',
-    `⏳ Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
-    `👥 Joined: ${opts.joined}`,
+    `Starts in <b>${formatCountdown(opts.msLeft)}</b>`,
+    `Joined: ${opts.joined}`,
     `${opts.questions} questions. Score by correct answers, ties by speed. Skill contest, 18+ only, void where prohibited.`,
     `<i>Big Game #${opts.roundId}. The pool was donated by sponsors; sponsors get no advantage.</i>`,
   );
@@ -99,10 +101,9 @@ export function bigAnnouncementText(opts: {
 }
 
 export function leaderboardText(title: string, standings: Standing[], totalQ: number, limit = 10): string {
-  if (!standings.length) return `<b>${esc(title)}</b>\nNo players.`;
-  const medals = ['🥇', '🥈', '🥉'];
+  if (!standings.length) return `<b>${esc(title)}</b>\nNobody played. Tough crowd.`;
   const rows = standings.slice(0, limit).map((s, i) => {
-    const m = medals[i] ?? `${i + 1}.`;
+    const m = `${i + 1}.`;
     return `${m} ${at(s.username)}: ${s.score}/${totalQ} · ${(s.totalMs / 1000).toFixed(3)}s`;
   });
   return [`<b>${esc(title)}</b>`, ...rows].join('\n');

@@ -200,7 +200,7 @@ export class TriviaGame {
     this.answeredNow.add(name);
     this.picks.set(`${name}:${qIndex}`, option);
     this.answers.push({ username: name, qIndex, correct: option === q.answer, ms });
-    return { ok: true, code: 'ok', message: `Locked in: ${LETTERS[option]} ✅` };
+    return { ok: true, code: 'ok', message: `Locked in: ${LETTERS[option]}. No take-backs.` };
   }
 
   /** Inline-button path (chat mode). Returns a short toast for the player. */
@@ -284,7 +284,7 @@ export class TriviaGame {
             kb.text(LETTERS[k], `a:${this.roundId}:${i}:${k}`);
             if (k % 2 === 1) kb.row();
           });
-          const msg = await this.api.sendMessage(this.chatId, this.questionText(i, q, `⏱ ${Math.round(this.timerMs / 1000)}s`), {
+          const msg = await this.api.sendMessage(this.chatId, this.questionText(i, q, `${Math.round(this.timerMs / 1000)}s on the clock`), {
             parse_mode: 'HTML',
             reply_markup: kb,
           });
@@ -309,7 +309,7 @@ export class TriviaGame {
             .editMessageText(
               this.chatId,
               msgId,
-              this.questionText(i, q, `✅ Answer: <b>${LETTERS[q.answer]}. ${esc(q.options[q.answer])}</b> · ${correctCount} got it`),
+              this.questionText(i, q, `Answer: <b>${LETTERS[q.answer]}. ${esc(q.options[q.answer])}</b> · ${correctCount} got it`),
               { parse_mode: 'HTML' },
             )
             .catch(() => undefined);

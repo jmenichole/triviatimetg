@@ -10,17 +10,17 @@
 import { InlineKeyboard } from 'grammy';
 
 /** First line of the welcome. Also the marker used to recognise an existing pinned welcome. */
-export const WELCOME_MARKER = '🎮 Degen Arena — trivia for this group';
+export const WELCOME_MARKER = 'Degen Arena. Trivia for this group.';
 
 export const RULES_CALLBACK = 'w:rules';
 export const PLAY_CALLBACK = 'w:play';
 
 export const PIN_RIGHTS_TIP = 'I posted how to play but could not pin it. Give me the "Pin messages" admin right, then send /pin.';
-export const CHAT_MODE_PLAY_TOAST = 'Rounds are played right here in the chat. Get an entry with /rules, or join a free Big Game when one is announced.';
+export const CHAT_MODE_PLAY_TOAST = 'Rounds happen right here in the chat. Grab an entry with /rules, or join a free Big Game when one drops.';
 
 /** Three short lines, plain text (no parse mode) so the pinned copy matches the marker exactly. */
 export function welcomeText(questions: number): string {
-  return [WELCOME_MARKER, `1. Tap Play  2. Answer ${questions} quick questions  3. Most correct wins the pot`, 'Free Big Games too. /rules for details'].join('\n');
+  return [WELCOME_MARKER, `1. Tap Play  2. Answer ${questions} quick questions  3. Most correct takes the pot`, 'Free Big Games too. /rules if you read instructions.'].join('\n');
 }
 
 /**
@@ -29,9 +29,9 @@ export function welcomeText(questions: number): string {
  */
 export function welcomeKeyboard(playLink: string | null): InlineKeyboard {
   const kb = new InlineKeyboard();
-  if (playLink) kb.url('▶️ Play', playLink);
-  else kb.text('▶️ Play', PLAY_CALLBACK);
-  return kb.text('📜 Rules', RULES_CALLBACK);
+  if (playLink) kb.url('Play', playLink);
+  else kb.text('Play', PLAY_CALLBACK);
+  return kb.text('Rules', RULES_CALLBACK);
 }
 
 interface PinnedLike {
