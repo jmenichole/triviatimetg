@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
 import { parseAmount, percentToBps } from './money';
+import { parseIdList } from './groupSetup';
 import { parseSplits } from './pot';
 
 export interface Settings {
@@ -20,7 +21,9 @@ export interface Settings {
 
 export interface Config {
   botToken: string;
+  /** Optional override. When null the bot adopts the first group it is added to. */
   groupChatId: number | null;
+  /** Optional extra admins, on top of the game group's Telegram admins. */
   adminIds: Set<number>;
   vaultUsername: string;
   cctipUsername: string;
@@ -60,17 +63,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
   if (!splits) throw new Error('BIG_GAME_SPLITS must be 1-3 descending percents totalling 100, e.g. 60,30,10');
 
   const group = env.GROUP_CHAT_ID?.trim();
+  const groupId = group ? Number(group) : null;
+  if (groupId !== null && (!Number.isInteger(groupId) || groupId === 0)) throw new Error('GROUP_CHAT_ID must be a numeric chat ID, or left empty');
   return {
     botToken,
-    groupChatId: group ? Number(group) : null,
-    adminIds: new Set(
-      (env.ADMIN_IDS ?? '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map(Number)
-        .filter((n) => Number.isInteger(n)),
-    ),
+    groupChatId: groupId,
+    adminIds: parseIdList(env.ADMIN_IDS),
     vaultUsername: (env.VAULT_USERNAME ?? '').trim().replace(/^@/, '').toLowerCase(),
     cctipUsername: (env.CCTIP_BOT_USERNAME?.trim() || 'cctip_bot').replace(/^@/, '').toLowerCase(),
     token: (env.TOKEN_SYMBOL?.trim() || 'USDC').toUpperCase(),

@@ -1,11 +1,24 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
 import { Bot, Context, InlineKeyboard } from 'grammy';
+import type { BotCommand } from 'grammy/types';
 import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
 import { Config, Settings } from './config';
 import { Store } from './db';
 import { GameResult, TriviaGame } from './game';
+import {
+  ADMIN_TIP,
+  AdminResolver,
+  BotMemberInfo,
+  DEFAULT_GROUP_ADMIN_RIGHTS,
+  GroupBinding,
+  isGroupChat,
+  LOCKED_TEXT,
+  SETUP_DONE_TEXT,
+  setupStatus,
+  setupStatusText,
+} from './groupSetup';
 import { formatAmount, parseAmount, percentToBps } from './money';
 import { allocatePrizes, computePot, entriesFor, paidRoundReady, parseSplits } from './pot';
 import { pickRound, Question } from './questions';
@@ -33,6 +46,12 @@ export class TriviaBot {
   private game: TriviaGame | null = null;
   private big: BigLobbyState | null = null;
   private autoTimer: NodeJS.Timeout | null = null;
+  readonly group: GroupBinding;
+  readonly admins: AdminResolver;
+  private botId: number | null = null;
+  /** Chats already told about the group lock or the admin tip in this process (no spam). */
+  private lockNoticeSent = new Set<number>();
+  private adminTipSent = new Set<number>();
 
   constructor(
     private readonly config: Config,
@@ -40,6 +59,10 @@ export class TriviaBot {
     private readonly bank: Question[],
   ) {
     this.bot = new Bot(config.botToken);
+    this.group = new GroupBinding(store, config.groupChatId);
+    this.admins = new AdminResolver(config.adminIds, async (chatId) =>
+      (await this.bot.api.getChatAdministrators(chatId)).filter((m) => !m.user.is_bot).map((m) => m.user.id),
+    );
     this.register();
   }
 
@@ -47,17 +70,93 @@ export class TriviaBot {
     return this.store.settings(this.config.defaults);
   }
 
-  private get chatId(): number {
-    if (this.config.groupChatId === null) throw new Error('GROUP_CHAT_ID is not set');
-    return this.config.groupChatId;
+  /** The game group, from GROUP_CHAT_ID or adopted automatically. */
+  private get groupId(): number | null {
+    return this.group.current();
   }
 
-  private isAdmin(ctx: Context): boolean {
-    return !!ctx.from && this.config.adminIds.has(ctx.from.id);
+  private get chatId(): number {
+    const id = this.groupId;
+    if (id === null) throw new Error('No game group yet: add the bot to a group');
+    return id;
+  }
+
+  private isAdmin(ctx: Context): Promise<boolean> {
+    return this.admins.isAdmin(ctx.from?.id, this.groupId);
   }
 
   private inGroup(ctx: Context): boolean {
-    return this.config.groupChatId !== null && ctx.chat?.id === this.config.groupChatId;
+    const id = this.groupId;
+    return id !== null && ctx.chat?.id === id;
+  }
+
+  /** The bot's own membership in the game group (null when unknown). */
+  private async botMember(): Promise<BotMemberInfo | null> {
+    const id = this.groupId;
+    if (id === null) return null;
+    try {
+      const me = this.botId ?? (await this.bot.api.getMe()).id;
+      this.botId = me;
+      return (await this.bot.api.getChatMember(id, me)) as BotMemberInfo;
+    } catch {
+      return null;
+    }
+  }
+
+  private async setupText(): Promise<string> {
+    return setupStatusText(setupStatus(this.groupId, this.group.fromEnv(), await this.botMember()));
+  }
+
+  /** One-time (per process) tip when the bot is in the game group without admin rights. */
+  private async maybeAdminTip(member?: BotMemberInfo | null): Promise<void> {
+    const id = this.groupId;
+    if (id === null || this.adminTipSent.has(id) || this.store.getSetting(`adminTipShown:${id}`)) return;
+    const m = member === undefined ? await this.botMember() : member;
+    if (!m) return;
+    const st = setupStatus(id, this.group.fromEnv(), m);
+    if (st.botIsAdmin) return;
+    this.adminTipSent.add(id);
+    this.store.setSetting(`adminTipShown:${id}`, '1');
+    await this.say(`💡 ${ADMIN_TIP}`).catch(() => undefined);
+  }
+
+  /**
+   * Group binding for every update from a group or supergroup. Returns false when the update
+   * comes from a group other than the game group, so the caller stops handling it.
+   */
+  private async bindGroup(ctx: Context): Promise<boolean> {
+    if (!isGroupChat(ctx.chat)) return true;
+    const removed = ctx.myChatMember && ['left', 'kicked'].includes(ctx.myChatMember.new_chat_member.status);
+    if (removed) {
+      // The bot left or was removed: forget a DB-adopted group so the next one can be adopted.
+      if (!this.busy() && this.group.release(ctx.chat.id)) {
+        this.admins.invalidate(ctx.chat.id);
+        this.adminTipSent.delete(ctx.chat.id);
+        this.store.deleteSetting(`adminTipShown:${ctx.chat.id}`);
+        console.log('Removed from the game group; waiting to be added to a group.');
+      }
+      return false;
+    }
+    const res = await this.group.consider(ctx.chat, (id) => this.admins.ownerAdministers(id));
+    if (res === 'adopted') {
+      console.log(`Adopted game group ${ctx.chat.id}.`);
+      this.admins.invalidate(ctx.chat.id);
+      await this.say(SETUP_DONE_TEXT).catch(() => undefined);
+      await this.maybeAdminTip();
+      setTimeout(() => {
+        this.maybeTriggerBig();
+        this.scheduleAutoStart();
+      }, 3_000);
+      return true;
+    }
+    if (res === 'same') return true;
+    // 'locked' or 'not_owner': answer once when the bot is added or addressed by a command, then stay quiet.
+    const addressed = !!ctx.myChatMember || (ctx.message?.text ?? '').startsWith('/');
+    if (addressed && !this.lockNoticeSent.has(ctx.chat.id)) {
+      this.lockNoticeSent.add(ctx.chat.id);
+      await ctx.reply(LOCKED_TEXT).catch(() => undefined);
+    }
+    return false;
   }
 
   private say(text: string, extra: Record<string, unknown> = {}) {
@@ -86,7 +185,25 @@ export class TriviaBot {
   private register(): void {
     const b = this.bot;
 
-    b.command(['start', 'help'], (ctx) =>
+    // Adopt / lock the game group before any handler runs.
+    b.use(async (ctx, next) => {
+      if (await this.bindGroup(ctx)) await next();
+    });
+
+    // The bot's own membership changed (added, promoted, demoted) in the game group.
+    b.on('my_chat_member', async (ctx) => {
+      if (!this.inGroup(ctx)) return;
+      this.admins.invalidate(ctx.chat.id);
+      const m = ctx.myChatMember.new_chat_member as BotMemberInfo;
+      const st = setupStatus(ctx.chat.id, this.group.fromEnv(), m);
+      if (st.botIsAdmin) {
+        if (this.adminTipSent.has(ctx.chat.id) || this.store.getSetting(`adminTipShown:${ctx.chat.id}`)) await this.say(`✅ Thanks, I'm an admin now.${st.canPin ? '' : ' Turn on "Pin messages" so I can pin Big Games.'}`).catch(() => undefined);
+      } else {
+        await this.maybeAdminTip(m);
+      }
+    });
+
+    b.command(['start', 'help'], async (ctx) =>
       ctx.reply(
         [
           '<b>🏟️ Degen Arena · Trivia</b>',
@@ -94,6 +211,8 @@ export class TriviaBot {
           'Paste one entry line in the group. /pot has it. The wallet confirmation there is the buy-in.',
           '/pot · /balance · /bigpool · /topics',
           'Admins: /startround /cancelround /markpaid /setprice /setmin /setcut /settopic /setbigmin /setcountdown /setbigsplit /credit /cancelbig /pending',
+          '',
+          await this.setupText(),
         ].join('\n'),
         { parse_mode: 'HTML' },
       ),
@@ -140,7 +259,7 @@ export class TriviaBot {
     // ---- admin ----
     const admin = (name: string, fn: (ctx: Context, args: string) => unknown) =>
       b.command(name, async (ctx) => {
-        if (!this.isAdmin(ctx)) return ctx.reply('Admins only.');
+        if (!(await this.isAdmin(ctx))) return ctx.reply('Admins only.');
         return fn(ctx, (ctx.match as string | undefined)?.trim() ?? '');
       });
 
@@ -341,7 +460,7 @@ export class TriviaBot {
     const verb = kind === 'refund' ? 'Refunded in the group' : 'Paid in the group';
     const note = `✅ ${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`;
     if (ctx && !this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
-    if (this.config.groupChatId !== null) await this.say(note);
+    if (this.groupId !== null) await this.say(note);
     else if (ctx && this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
     return true;
   }
@@ -357,7 +476,7 @@ export class TriviaBot {
     if (out.status === 'entry') {
       const t = `🎟 ${at(out.sender)} +${money(out.amountMicro, this.config.token)} → ${out.entries} entr${out.entries === 1 ? 'y' : 'ies'}.`;
       await reply(t);
-      if (this.config.groupChatId !== null) await this.say(t);
+      if (this.groupId !== null) await this.say(t);
       this.scheduleAutoStart();
     } else {
       const s = this.s;
@@ -368,7 +487,7 @@ export class TriviaBot {
           : '';
       const t = `🏆 ${at(out.sender)} sponsored ${money(out.amountMicro, this.config.token)} to the Big Game pool (donation only, no entries). Pool: ${money(out.poolMicro, this.config.token)} / ${money(s.bigMinMicro, this.config.token)}.${topicNote}`;
       await reply(t);
-      if (this.config.groupChatId !== null) await this.say(t);
+      if (this.groupId !== null) await this.say(t);
       this.maybeTriggerBig();
     }
   }
@@ -381,7 +500,7 @@ export class TriviaBot {
 
   private scheduleAutoStart(): void {
     const s = this.s;
-    if (!s.autoStart || this.autoTimer || this.busy() || this.config.groupChatId === null) return;
+    if (!s.autoStart || this.autoTimer || this.busy() || this.groupId === null) return;
     const n = this.store.entrants(s.entryPriceMicro).length;
     if (!paidRoundReady(n, s.entryPriceMicro, s.cutBps, s.minPotMicro)) return;
     this.say(`⏳ Pot reached the minimum. Round starts in ${AUTO_START_DELAY_MS / 1000}s. Last call for entries!`, { reply_markup: this.entryKeyboard() }).catch(() => undefined);
@@ -480,7 +599,7 @@ export class TriviaBot {
   // ---------------- Big Game ----------------
 
   maybeTriggerBig(): void {
-    if (this.config.groupChatId === null) return;
+    if (this.groupId === null) return;
     const s = this.s;
     const pool = this.store.poolBalance();
     const ready = shouldTriggerBigGame({
@@ -598,23 +717,51 @@ export class TriviaBot {
   }
 
   async start(): Promise<void> {
-    await this.bot.api.setMyCommands([
+    const everyone: BotCommand[] = [
+      { command: 'help', description: 'Commands and setup status' },
       { command: 'rules', description: 'How Degen Arena works' },
       { command: 'pot', description: 'Current pot and entrants' },
       { command: 'balance', description: 'Your entries' },
       { command: 'bigpool', description: 'Big Game sponsor pool' },
       { command: 'topics', description: 'Question topics' },
       { command: 'chatid', description: 'Show this chat ID' },
-    ]);
-    // Keep the bot's public profile in sync with the brand. Failures (e.g. rate limits) are harmless.
+    ];
+    const adminOnly: BotCommand[] = [
+      { command: 'startround', description: 'Admin: start a paid round' },
+      { command: 'cancelround', description: 'Admin: cancel the paid round (refunds)' },
+      { command: 'cancelbig', description: 'Admin: cancel the Big Game' },
+      { command: 'pending', description: 'Admin: unpaid payout lines' },
+      { command: 'markpaid', description: 'Admin: mark a round paid' },
+      { command: 'credit', description: 'Admin: credit a verified tip' },
+      { command: 'setprice', description: 'Admin: entry price' },
+      { command: 'setmin', description: 'Admin: minimum pot' },
+      { command: 'setcut', description: 'Admin: house cut percent' },
+      { command: 'settopic', description: 'Admin: paid-round topic' },
+      { command: 'setbigmin', description: 'Admin: Big Game pool threshold' },
+      { command: 'setcountdown', description: 'Admin: Big Game countdown minutes' },
+      { command: 'setbigsplit', description: 'Admin: Big Game prize split' },
+    ];
+    await this.bot.api.setMyCommands(everyone);
+    // BotFather-equivalent settings. Failures (e.g. rate limits) are harmless.
+    await this.bot.api.setMyCommands([...everyone, ...adminOnly], { scope: { type: 'all_chat_administrators' } }).catch(() => undefined);
+    await this.bot.api.setMyDefaultAdministratorRights({ rights: DEFAULT_GROUP_ADMIN_RIGHTS }).catch(() => undefined);
+    // Keep the bot's public profile in sync with the brand.
     await this.bot.api.setMyName('Degen Arena').catch(() => undefined);
     await this.bot.api.setMyShortDescription('Skill games for Telegram. Trivia first, more coming.').catch(() => undefined);
     await this.bot.api
       .setMyDescription('Degen Arena: skill games for your group. Play trivia rounds, most correct then fastest wins. Free Big Games too.')
       .catch(() => undefined);
     const notes = this.recover();
-    if (notes.length && this.config.groupChatId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
-    void this.bot.start({ allowed_updates: ['message', 'callback_query'], onStart: (me) => console.log(`Degen Arena running as @${me.username}`) });
+    if (notes.length && this.groupId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
+    if (this.groupId === null) console.log('No game group yet: waiting to be added to a group.');
+    else void this.maybeAdminTip();
+    void this.bot.start({
+      allowed_updates: ['message', 'callback_query', 'my_chat_member'],
+      onStart: (me) => {
+        this.botId = me.id;
+        console.log(`Degen Arena running as @${me.username}`);
+      },
+    });
     setTimeout(() => {
       this.maybeTriggerBig();
       this.scheduleAutoStart();
