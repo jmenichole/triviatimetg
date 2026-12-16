@@ -26,6 +26,8 @@ export interface Config {
   /** Optional extra admins, on top of the game group's Telegram admins. */
   adminIds: Set<number>;
   vaultUsername: string;
+  /** Telegram username that owns the bot; only a group where they are admin can be adopted. Defaults to jmenichole. */
+  ownerUsername: string;
   cctipUsername: string;
   token: string;
   bigGameTag: string;
@@ -70,6 +72,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
     groupChatId: groupId,
     adminIds: parseIdList(env.ADMIN_IDS),
     vaultUsername: (env.VAULT_USERNAME ?? '').trim().replace(/^@/, '').toLowerCase(),
+    ownerUsername: (env.OWNER_USERNAME?.trim() || 'jmenichole').trim().replace(/^@/, '').toLowerCase(),
     cctipUsername: (env.CCTIP_BOT_USERNAME?.trim() || 'cctip_bot').replace(/^@/, '').toLowerCase(),
     token: (env.TOKEN_SYMBOL?.trim() || 'USDC').toUpperCase(),
     bigGameTag: env.BIG_GAME_TAG?.trim() || '#biggame',

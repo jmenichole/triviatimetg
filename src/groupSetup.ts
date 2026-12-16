@@ -176,6 +176,7 @@ export function setupStatusText(st: SetupStatus): string {
 
 export const ADMIN_TIP = 'Make me an admin so I can read answers and pin games.';
 export const SETUP_DONE_TEXT = '🏟️ Degen Arena is set up here. /help for commands, /rules for how it works.';
+export const PRIVATE_TEXT = 'Degen Arena is a private bot for one group, so it cannot run games here. Bye!';
 export const LOCKED_TEXT = 'Degen Arena is already locked to another group, so it will not run games here. Sorry!';
 
 /** Rights pre-filled when someone adds the bot to a group as an admin. */

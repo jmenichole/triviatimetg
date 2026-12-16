@@ -1,7 +1,14 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
-import { Bot, Context, InlineKeyboard } from 'grammy';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { Bot, Context, InlineKeyboard, InputFile } from 'grammy';
 import type { BotCommand } from 'grammy/types';
+
+export const SHORT_DESCRIPTION = 'Skill games and party rounds for your group. Tip in with Cwallet, play free Big Games, or sponsor one.';
+export const LONG_DESCRIPTION =
+  'Degen Arena: skill games and party rounds for your group. Most correct, then fastest, wins. Tip in with Cwallet for buy-in rounds, play free Big Games (no purchase necessary), or sponsor one.';
+const LOGO_PATH = join(__dirname, '..', 'assets', 'logo.jpg');
 import { applyVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
 import { Config, Settings } from './config';
@@ -15,6 +22,7 @@ import {
   GroupBinding,
   isGroupChat,
   LOCKED_TEXT,
+  PRIVATE_TEXT,
   SETUP_DONE_TEXT,
   setupStatus,
   setupStatusText,
@@ -85,6 +93,21 @@ export class TriviaBot {
     return this.admins.isAdmin(ctx.from?.id, this.groupId);
   }
 
+  /**
+   * Only the owner's group can be adopted: OWNER_USERNAME (default VAULT_USERNAME) or one of
+   * ADMIN_IDS must be an admin there. Stops strangers from claiming the bot after a DB reset.
+   */
+  private async ownerIsAdminOf(chatId: number): Promise<boolean> {
+    try {
+      const members = await this.bot.api.getChatAdministrators(chatId);
+      return members.some(
+        (m) => this.config.adminIds.has(m.user.id) || (!!m.user.username && m.user.username.toLowerCase() === this.config.ownerUsername),
+      );
+    } catch {
+      return false;
+    }
+  }
+
   private inGroup(ctx: Context): boolean {
     const id = this.groupId;
     return id !== null && ctx.chat?.id === id;
@@ -137,7 +160,18 @@ export class TriviaBot {
       }
       return false;
     }
-    const res = await this.group.consider(ctx.chat, (id) => this.admins.ownerAdministers(id));
+    let res = await this.group.consider(ctx.chat, (id) => this.ownerIsAdminOf(id));
+    if (res === 'locked') {
+      // A stale binding (an old group, or one the owner no longer runs) must not block the owner's group.
+      const cur = this.group.current();
+      if (cur !== null && !this.busy() && !(await this.ownerIsAdminOf(cur)) && (await this.ownerIsAdminOf(ctx.chat.id))) {
+        if (this.group.release(cur)) {
+          console.log(`Released stale game group ${cur}.`);
+          this.admins.invalidate(cur);
+          res = await this.group.consider(ctx.chat, (id) => this.ownerIsAdminOf(id));
+        }
+      }
+    }
     if (res === 'adopted') {
       console.log(`Adopted game group ${ctx.chat.id}.`);
       this.admins.invalidate(ctx.chat.id);
@@ -150,12 +184,12 @@ export class TriviaBot {
       return true;
     }
     if (res === 'same') return true;
-    // 'locked' or 'not_owner': answer once when the bot is added or addressed by a command, then stay quiet.
-    const addressed = !!ctx.myChatMember || (ctx.message?.text ?? '').startsWith('/');
-    if (addressed && !this.lockNoticeSent.has(ctx.chat.id)) {
+    // 'locked' or 'not_owner': the bot is private to the owner's group. Say so once, then leave.
+    if (!this.lockNoticeSent.has(ctx.chat.id)) {
       this.lockNoticeSent.add(ctx.chat.id);
-      await ctx.reply(LOCKED_TEXT).catch(() => undefined);
+      await ctx.reply(PRIVATE_TEXT).catch(() => undefined);
     }
+    await this.bot.api.leaveChat(ctx.chat.id).catch(() => undefined);
     return false;
   }
 
@@ -716,6 +750,20 @@ export class TriviaBot {
     }
   }
 
+  /** Sets the logo as the bot's profile photo, but only when it has none (avoids piling up photos on every restart). */
+  private async ensureProfilePhoto(): Promise<void> {
+    try {
+      const me = this.botId ?? (await this.bot.api.getMe()).id;
+      this.botId = me;
+      const photos = await this.bot.api.getUserProfilePhotos(me, { limit: 1 });
+      if (photos.total_count > 0 || !existsSync(LOGO_PATH)) return;
+      await this.bot.api.setMyProfilePhoto({ type: 'static', photo: new InputFile(LOGO_PATH) } as never);
+      console.log('Profile photo set from assets/logo.jpg.');
+    } catch (e) {
+      console.warn('Could not set profile photo:', (e as Error).message);
+    }
+  }
+
   async start(): Promise<void> {
     const everyone: BotCommand[] = [
       { command: 'help', description: 'Commands and setup status' },
@@ -747,10 +795,9 @@ export class TriviaBot {
     await this.bot.api.setMyDefaultAdministratorRights({ rights: DEFAULT_GROUP_ADMIN_RIGHTS }).catch(() => undefined);
     // Keep the bot's public profile in sync with the brand.
     await this.bot.api.setMyName('Degen Arena').catch(() => undefined);
-    await this.bot.api.setMyShortDescription('Skill games for Telegram. Trivia first, more coming.').catch(() => undefined);
-    await this.bot.api
-      .setMyDescription('Degen Arena: skill games for your group. Play trivia rounds, most correct then fastest wins. Free Big Games too.')
-      .catch(() => undefined);
+    await this.bot.api.setMyShortDescription(SHORT_DESCRIPTION).catch(() => undefined);
+    await this.bot.api.setMyDescription(LONG_DESCRIPTION).catch(() => undefined);
+    await this.ensureProfilePhoto();
     const notes = this.recover();
     if (notes.length && this.groupId !== null) await this.say(notes.map(esc).join('\n')).catch(() => undefined);
     if (this.groupId === null) console.log('No game group yet: waiting to be added to a group.');
