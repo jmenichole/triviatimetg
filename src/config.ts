@@ -36,6 +36,12 @@ export interface Config {
   bigGameTags: string[];
   /** Sponsor tips with this tag fund the Degens Against Decency prize pool (default #dad). */
   dadTag: string;
+  /** Tip tag that credits the sender's personal locker (default #locker). Untagged tips stay trivia entries. */
+  lockerTag: string;
+  /** Tip tag that donates to the shared faucet (default #faucet). A locker tip without it stays that player's. */
+  faucetTag: string;
+  /** One rinsed-locker drip. The faucet pool must cover it. */
+  faucetDripMicro: number;
   /** Degens Against Decency deck file. */
   dadDeckPath: string;
   /** Degens Against Decency timers. */
@@ -122,6 +128,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: { require
     bigGameTag: shownTag,
     bigGameTags: [...new Set([shownTag, ...OPEN_TAB_TAGS].map((t) => t.toLowerCase()))],
     dadTag: env.DAD_TAG?.trim() || '#dad',
+    lockerTag: env.LOCKER_TAG?.trim() || '#locker',
+    faucetTag: env.FAUCET_TAG?.trim() || '#faucet',
+    faucetDripMicro: amount(env, 'FAUCET_DRIP', '0.10'),
     dadDeckPath: env.DAD_DECK_PATH?.trim() || './data/dad-deck.json',
     dadLobbyMs: int(env, 'DAD_LOBBY_SECONDS', 60, 10, 600) * 1000,
     dadSubmitMs: int(env, 'DAD_SUBMIT_SECONDS', 60, 15, 300) * 1000,

@@ -6,7 +6,7 @@ A Telegram skill-trivia bot for groups. Players pay entry with Cwallet tips thro
 
 Copyright (c) 2026 Jamie Vargas. All rights reserved.
 
-> **The bot never moves money.** It has no wallet keys and no payment API. It reads the wallet bot’s confirmation in the game group. That message records an entry and marks a payout paid. The vault account still sends the winner’s tip itself.
+> **The bot never moves money.** It has no wallet keys and no payment API. It reads the wallet bot’s confirmation in the game group. That message records an entry, a locker deposit, or a faucet donation, and marks a payout, a locker draw, or a faucet drip paid. The vault account still sends the winner’s tip, the draw, and the drip itself.
 
 ---
 
@@ -60,6 +60,9 @@ Never commit `.env`.
 | `BIG_GAME_COUNTDOWN_MINUTES` | `10` | Countdown before an Open Tab starts |
 | `BIG_GAME_SPLITS` | `100` | 1st/2nd/3rd percents, e.g. `60,30,10` |
 | `DAD_TAG` | `#dad` | Tag that marks a Degens Against Decency sponsor tip |
+| `LOCKER_TAG` | `#locker` | Tag that credits the sender's personal locker. An untagged tip stays a trivia entry |
+| `FAUCET_TAG` | `#faucet` | Opt-in tag that donates a tip to the shared faucet. Without it, a tip is not a donation |
+| `FAUCET_DRIP` | `0.10` | One drip for a rinsed locker. The faucet pool must cover it |
 | `DAD_LOBBY_SECONDS` | `60` | DA&D lobby countdown before auto start |
 | `DAD_SUBMIT_SECONDS` | `60` | DA&D time to play a card |
 | `DAD_JUDGE_SECONDS` | `60` | DA&D time for the judge to pick |
@@ -152,6 +155,28 @@ Player-facing name for the sponsored free game (called "big" in code: `bigGame.t
 - Scoring is the same as paid rounds. Prizes use `BIG_GAME_SPLITS` (default 100% to 1st). Tied players share the combined percentages of the places they hold, evenly. Players need at least one correct answer to win. Unused places and rounding dust go back to the pool for the next Open Tab.
 - If nobody joins, or nobody answers correctly, the pool carries over. `/cancelbig` cancels and keeps the pool.
 
+## Personal locker
+
+Your coins, held for you. **This is not a loan.** No interest. The vault does not lend another player's funds, and a draw cannot go above your available balance. A later tip, including any extra past a draw, increases your balance. A loan bot rejects that extra. This locker accepts it.
+
+It uses the Cwallet bot (**@cctip_bot**). The player sends `/tip` for an amount they choose, @cctip_bot posts the confirmation, and that message is the ledger. Degen Arena has no wallet and never sends the money.
+
+The locker lives in a **private chat** with the bot. `/locker`, `/draw`, `/drip`, and `/faucet` in the trivia group do not show a balance or an amount. A plain tip sent in that private chat credits the sender's locker. A tip with no tag in the trivia group is still a trivia entry. `#opentab` and `#dad` are unchanged.
+
+The sender is the username inside the confirmation (`@alice tipped @vault 1.00 USDC`), not the Telegram account that posted it (that account is @cctip_bot). If the confirmation drops the tag, the bot uses the player's own `/tip` from the previous 15 minutes, same as an Open Tab sponsor tip.
+
+- **Add coins:** in a private chat, `/tip 1.00 USDC @YourVault`. In the trivia group, add `#locker` so it is not an entry. Only that sender's locker increases.
+- **Balance:** `/locker` in private shows what is available (on the books, minus a draw @cctip_bot has not confirmed).
+- **Draw:** `/draw 0.40` in private posts the line the vault account sends through @cctip_bot, `/tip 0.40 USDC @you`, the same shape as a winner payout. The amount is reserved immediately. The balance drops when @cctip_bot confirms the vault's tip. A second draw waits for that confirmation. A draw above the available balance is refused. The trivia group is not told the amount.
+
+### Faucet
+
+Optional, and separate from the locker. A normal tip is not a donation. Donated coins are the only faucet funds. Nothing moves a player's locker balance into the faucet.
+
+- **Donate:** `/tip 0.50 USDC @YourVault #faucet`, through @cctip_bot like any other tip. That credit does not enter the sender's locker.
+- **Pool:** `/faucet`.
+- **Drip:** `/drip` pays one `FAUCET_DRIP` (default 0.10 USDC) to a player who already has a locker and whose balance is zero. The drip cannot exceed the faucet pool. It posts the same vault `/tip` line as a draw, stays pending until @cctip_bot confirms, then the faucet pool drops. The locker balance stays zero. After a drip they cannot take another until they add coins and draw back to zero. A drip is refused when they still have a balance, when one is already pending, when they have never had a locker, or when the pool is empty or short of one drip.
+
 ### Commands
 The menus are kept short on purpose.
 
@@ -161,7 +186,7 @@ The menus are kept short on purpose.
 
 **`/settings`** (admins only) shows buttons: Cost to play, Pot needed to start, Your cut, Question topic, Open Tab: sponsor pot to start, Open Tab: start delay, Open Tab: prize split, Cancel round, Cancel Open Tab, Test round (free). Tap one to see its current value, then tap a preset (house cut 0/5/10/15%, topic list, countdown, split) or reply to the bot's prompt with a new value. Cancel buttons ask "Are you sure?" first. Buttons run the same logic as the typed commands below.
 
-**Hidden but still working when typed:** `/pot` `/bigpool` `/topics` `/chatid` `/help`, and every admin command below.
+**Hidden but still working when typed:** `/pot` `/bigpool` `/topics` `/chatid` `/help` `/locker` `/draw` `/drip` `/faucet`, and every admin command below.
 
 | Command | Does |
 |---|---|
@@ -176,7 +201,11 @@ The menus are kept short on purpose.
 | `/setbigmin 50` | Open Tab pool threshold |
 | `/setcountdown 10` | Open Tab: start delay in minutes |
 | `/setbigsplit 60 30 10` | Open Tab top-3 split (descending, totals 100) |
-| `/credit @user 0.25 [#opentab]` | Manually credit a tip you verified in the vault |
+| `/credit @user 0.25 [#opentab]` | Manually credit a tip you verified in the vault. `#locker` and `#faucet` work here too |
+| `/locker` | Private chat: your locker balance. Not a loan. The group hides the number |
+| `/draw 0.40` | Private chat: draw your own coins, up to the available balance. Posts the vault `/tip` line |
+| `/faucet` | Private chat: donated faucet pool, and how to opt in |
+| `/drip` | Private chat: one faucet drip when your locker is rinsed to zero |
 | `/testround` | Free test round now: anyone plays, no entry, no pot, no payouts |
 | `/cancelbig` | Cancel an Open Tab countdown or live game; pool is kept |
 
@@ -207,6 +236,7 @@ src/
   miniapp.ts      t.me Mini App links and Play buttons
   tipParser.ts    pure @cctip_bot confirmation + /tip command parsers
   tipLedger.ts    applies a tip: entry credit vs sponsor pool, dedupe
+  locker.ts       personal locker and faucet: own coins, draws, opted-in drips
   scoring.ts      standings, tiebreak, tie groups, answer gate
   pot.ts          pot math, prize allocation, splits
   bigGame.ts      sponsor-pool threshold, free-join lobby

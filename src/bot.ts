@@ -9,7 +9,7 @@ export const SHORT_DESCRIPTION = 'Trivia for your group chat. Most right answers
 export const LONG_DESCRIPTION =
   'Degen Arena: trivia for the chronically online. Most right answers wins, fastest time breaks ties. Paid rounds play for the pot. Open Tab: someone else picked up the tab. Free to play. No purchase necessary. Degens Against Decency is free too. 18+.';
 const LOGO_PATH = join(__dirname, '..', 'assets', 'logo.jpg');
-import { applyVaultPayout } from './autopay';
+import { applyVaultPayout, matchVaultPayout } from './autopay';
 import { BigGameLobby, poolShortfall, shouldTriggerBigGame } from './bigGame';
 import { Config, Settings } from './config';
 import { Store } from './db';
@@ -29,6 +29,7 @@ import {
   setupStatus,
   setupStatusText,
 } from './groupSetup';
+import { confirmOutgoing, faucetAvailable, faucetPool, lockerOf, requestDraw, requestDrip, routeConfirmedTip } from './locker';
 import { bpsToPercent, formatAmount, parseAmount, percentToBps } from './money';
 import { allocatePrizes, computePot, entriesFor, paidRoundReady, parseSplits } from './pot';
 import { pickRound, Question } from './questions';
@@ -46,7 +47,6 @@ import {
 } from './settingsMenu';
 import { at, bigAnnouncementText, esc, FREE_TO_PLAY, leaderboardText, money, OPEN_TAB, payoutBlock, potText, rulesText, splitsText, tipLine } from './texts';
 import { funderTopicBank, listTopics, paidTopicBank, TopicPick } from './topics';
-import { applyTip } from './tipLedger';
 import { isTestTitle, TEST_ROUND_CANCELLED, TEST_ROUND_ENDED, TEST_ROUND_TITLE, TestRoundIds, testRoundIntro } from './testRound';
 import { CHAT_MODE_PLAY_TOAST, ensurePinnedWelcome, PIN_RIGHTS_TIP, PLAY_CALLBACK, RULES_CALLBACK, welcomeKeyboard, WelcomeResult, welcomeText } from './welcome';
 import { hasTag, isGroupWalletMessage, ParsedTip, parseTipCommand, parseTipConfirmation, parseVaultPayout, tipDedupeKey, topicAfterTag } from './tipParser';
@@ -437,6 +437,35 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       });
     });
 
+    b.command('locker', (ctx) => {
+      if (!this.isPrivate(ctx)) return ctx.reply(this.lockerPrivateText());
+      const u = ctx.from?.username;
+      if (!u) return ctx.reply('Set a Telegram username to use the locker.');
+      return ctx.reply(this.lockerText(u), { parse_mode: 'HTML' });
+    });
+
+    b.command('faucet', (ctx) => {
+      if (!this.isPrivate(ctx)) return ctx.reply(this.lockerPrivateText());
+      return ctx.reply(this.faucetText(), { parse_mode: 'HTML' });
+    });
+
+    b.command('draw', (ctx) => {
+      if (!this.isPrivate(ctx)) return ctx.reply(this.lockerPrivateText());
+      const u = ctx.from?.username;
+      if (!u) return ctx.reply('Set a Telegram username to draw.');
+      const raw = ((ctx.match as string | undefined) ?? '').trim().split(/\s+/)[0] ?? '';
+      const amt = parseAmount(raw);
+      if (amt === null) return ctx.reply('Usage: /draw 1.00');
+      return ctx.reply(this.drawText(requestDraw(this.store, u, amt, this.config.token)), { parse_mode: 'HTML' });
+    });
+
+    b.command('drip', (ctx) => {
+      if (!this.isPrivate(ctx)) return ctx.reply(this.lockerPrivateText());
+      const u = ctx.from?.username;
+      if (!u) return ctx.reply('Set a Telegram username to take a drip.');
+      return ctx.reply(this.dripText(requestDrip(this.store, u, this.config.token, this.config.faucetDripMicro)), { parse_mode: 'HTML' });
+    });
+
     b.command('topics', (ctx) => ctx.reply(this.topicsText(), { parse_mode: 'HTML' }));
 
     b.command('play', (ctx) => {
@@ -536,9 +565,11 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       if (!m || amt === null || amt <= 0) return ctx.reply(`Usage: /credit @user 0.25   (add ${esc(this.config.bigGameTag)} for an Open Tab sponsor tip, ${esc(this.config.dadTag)} for a ${DAD_NAME} sponsor tip)`);
       const tagged = hasTag(m[3], this.config.bigGameTags);
       const dadTagged = !tagged && hasTag(m[3], this.config.dadTag);
+      const faucetTagged = !tagged && !dadTagged && hasTag(m[3], this.config.faucetTag);
+      const lockerTagged = !tagged && !dadTagged && !faucetTagged && hasTag(m[3], this.config.lockerTag);
       const key = `admin:${ctx.message?.message_id}:${ctx.chat?.id}`;
       await this.handleTip(
-        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTags), dadTagged },
+        { sender: m[1].toLowerCase(), recipient: this.config.vaultUsername, amountMicro: amt, token: this.config.token, tagged, topic: topicAfterTag(args, this.config.bigGameTags), dadTagged, lockerTagged, faucetTagged },
         key,
         'admin',
       );
@@ -633,22 +664,33 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
       const msg = ctx.message;
       const text = msg.text ?? msg.caption ?? '';
       if (!text) return;
-      const parseOpts = { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTags, dadTag: this.config.dadTag };
+      const parseOpts = {
+        vaultUsername: this.config.vaultUsername,
+        token: this.config.token,
+        tag: this.config.bigGameTags,
+        dadTag: this.config.dadTag,
+        lockerTag: this.config.lockerTag,
+        faucetTag: this.config.faucetTag,
+      };
 
-      // 1) A player's own "/tip ... @vault #opentab" command: remember the sponsor intent.
-      if (this.inGroup(ctx) && ctx.from && !ctx.from.is_bot && ctx.from.username) {
+      const privateChat = this.isPrivate(ctx);
+
+      // 1) A player's own "/tip ... @vault" command. In private, a plain tip is a locker deposit.
+      if ((this.inGroup(ctx) || privateChat) && ctx.from && !ctx.from.is_bot && ctx.from.username) {
         const cmd = parseTipCommand(text, parseOpts);
         if (cmd?.tagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), cmd.topic);
         else if (cmd?.dadTagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), null, 'dad');
+        else if (cmd?.faucetTagged) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), null, 'faucet');
+        else if (cmd && (cmd.lockerTagged || privateChat)) this.store.addPendingTag(ctx.from.username, cmd.amountMicro, Date.now(), null, 'locker');
       }
 
-      // 2) Wallet confirmation in the group. That post records the entry or marks a payout paid. No forward.
+      // 2) Wallet confirmation. The group records entries and payouts. A private chat records a locker deposit.
       const origin = msg.forward_origin;
-      if (this.inGroup(ctx) && !origin && isGroupWalletMessage(ctx.from?.username, msg.via_bot?.username, this.config.cctipUsername)) {
+      if ((this.inGroup(ctx) || privateChat) && !origin && isGroupWalletMessage(ctx.from?.username, msg.via_bot?.username, this.config.cctipUsername)) {
         const key = tipDedupeKey(msg.date, text);
         if (await this.settlePayout(text, key, ctx)) return;
         const parsed = parseTipConfirmation(text, parseOpts);
-        if (parsed) await this.handleTip(parsed, key, 'direct', ctx);
+        if (parsed) await this.handleTip(this.privateDeposit(parsed, privateChat), key, 'direct', ctx);
         return;
       }
 
@@ -658,7 +700,7 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
         if (await this.settlePayout(text, key, ctx)) return;
         const parsed = parseTipConfirmation(text, parseOpts);
         if (!parsed) return ctx.reply("I couldn't read that as a tip to the vault. An admin can credit it manually.");
-        await this.handleTip(parsed, key, 'forward', ctx);
+        await this.handleTip(this.privateDeposit(parsed, privateChat), key, 'forward', ctx);
       }
     });
 
@@ -820,10 +862,121 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     ].join('\n');
   }
 
+  private isPrivate(ctx: Context): boolean {
+    return ctx.chat?.type === 'private';
+  }
+
+  /** No amounts. The trivia group never shows a locker balance or a draw. */
+  private lockerPrivateText(): string {
+    return 'Your locker is a private chat with me. Open this bot and use /locker there.';
+  }
+
+  /** A plain tip in private is that player's locker deposit. Sponsor and faucet tags still win. */
+  private privateDeposit(tip: ParsedTip, privateChat: boolean): ParsedTip {
+    if (!privateChat || tip.tagged || tip.dadTagged || tip.faucetTagged || tip.lockerTagged) return tip;
+    return { ...tip, lockerTagged: true };
+  }
+
+  private lockerText(username: string): string {
+    const view = lockerOf(this.store, username);
+    const token = this.config.token;
+    const lines = [
+      `${at(username)} locker: ${money(view.availableMicro, token)} available.`,
+      view.reservedMicro > 0
+        ? `${money(view.reservedMicro, token)} is reserved for a draw the vault has not confirmed. On the books: ${money(view.balanceMicro, token)}.`
+        : `On the books: ${money(view.balanceMicro, token)}.`,
+      'Your coins only. This is not a loan. No interest. Nobody else can draw them.',
+      `Tip the vault with <code>${esc(this.config.lockerTag)}</code> to add coins. /draw sends part of them back.`,
+      `Faucet: ${money(faucetPool(this.store), token)}, donated only. A rinsed locker can /drip ${formatAmount(this.config.faucetDripMicro)} ${token}.`,
+    ];
+    return lines.join('\n');
+  }
+
+  private faucetText(): string {
+    const token = this.config.token;
+    return [
+      `Faucet: ${money(faucetAvailable(this.store), token)} available (${money(faucetPool(this.store), token)} donated).`,
+      `Donate with <code>/tip AMOUNT ${esc(token)} @${esc(this.config.vaultUsername)} ${esc(this.config.faucetTag)}</code>.`,
+      'That tag is opt-in. A tip without it does not enter the faucet, and locker balances are never moved in.',
+      `One drip is ${formatAmount(this.config.faucetDripMicro)} ${token}, for a locker already rinsed to zero.`,
+    ].join('\n');
+  }
+
+  private drawText(result: ReturnType<typeof requestDraw>): string {
+    const token = this.config.token;
+    if (result.status === 'ok') {
+      return [
+        `${at(result.username)} draw ${money(result.amountMicro, token)}.`,
+        'The vault account sends this through @cctip_bot:',
+        `<code>${result.tipLine}</code>`,
+        'Your balance drops when that tip is confirmed. This is not a loan.',
+      ].join('\n');
+    }
+    if (result.status === 'over') return `That draw is more than your available locker balance (${money(result.availableMicro, token)}).`;
+    if (result.status === 'pending') return 'You already have a draw waiting on the vault. It has to be confirmed before another.';
+    return 'Usage: /draw 1.00';
+  }
+
+  private dripText(result: ReturnType<typeof requestDrip>): string {
+    const token = this.config.token;
+    if (result.status === 'ok') {
+      return [
+        `${at(result.username)} drip ${money(result.amountMicro, token)} from the faucet.`,
+        'The vault account sends this through @cctip_bot:',
+        `<code>${result.tipLine}</code>`,
+        'The faucet drops when that tip is confirmed. Your locker balance is not touched.',
+      ].join('\n');
+    }
+    if (result.status === 'balance') return `You still have locker coins (${money(result.availableMicro, token)} available). A drip is only when that balance is zero.`;
+    if (result.status === 'empty') return 'The faucet is empty. Only donated coins can be dripped.';
+    if (result.status === 'short') return `The faucet has ${money(result.poolAvailableMicro, token)}, less than one ${money(result.dripMicro, token)} drip.`;
+    if (result.status === 'locked') return 'You already took a drip. Add coins to your locker and draw them back to zero before another.';
+    if (result.status === 'pending') return 'You already have a drip waiting on the vault. It has to be confirmed before another.';
+    return `Tip the vault with ${this.config.lockerTag} first. A drip is for a locker you have already rinsed to zero.`;
+  }
+
   /** True when the message is a vault payout confirmation (matched or not). */
   private async settlePayout(text: string, dedupeKey: string, ctx?: Context): Promise<boolean> {
     const payout = parseVaultPayout(text, { vaultUsername: this.config.vaultUsername, token: this.config.token, tag: this.config.bigGameTags });
     if (!payout) return false;
+    const triviaPending = this.store.pendingPayouts().map((p) => ({
+      id: p.id,
+      roundId: p.round_id,
+      username: p.username,
+      amountMicro: p.amount_micro,
+    }));
+    const noteTo = async (note: string) => {
+      if (ctx && !this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
+      if (this.groupId !== null) await this.say(note);
+      else if (ctx && this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
+    };
+    // Prize and refund lines keep the confirmation. A locker draw is only considered when this tip is not one of those.
+    if (matchVaultPayout(triviaPending, this.config.vaultUsername, payout)) {
+      const settled = applyVaultPayout(this.store, this.config.vaultUsername, payout, dedupeKey);
+      if (!settled) {
+        if (ctx) await ctx.reply('That vault tip was already counted, or it does not match a pending payout.');
+        return true;
+      }
+      const kind = this.store.payouts(settled.roundId).find((p) => p.id === settled.id)?.kind;
+      const verb = kind === 'refund' ? 'Refunded in the group' : 'Paid in the group';
+      await noteTo(`${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`);
+      return true;
+    }
+    const locker = confirmOutgoing(this.store, this.config.vaultUsername, payout, dedupeKey);
+    if (locker.status === 'draw' || locker.status === 'drip') {
+      if (ctx && !this.inGroup(ctx)) {
+        const note =
+          locker.status === 'draw'
+            ? `Locker draw confirmed: ${at(locker.username)} ${money(locker.amountMicro, this.config.token)}. Balance ${money(locker.balanceMicro, this.config.token)}.`
+            : `Faucet drip confirmed: ${at(locker.username)} ${money(locker.amountMicro, this.config.token)}. Faucet ${money(locker.poolMicro, this.config.token)}.`;
+        await ctx.reply(note, { parse_mode: 'HTML' });
+      }
+      return true;
+    }
+    if (locker.status === 'duplicate') {
+      if (ctx) await ctx.reply('That vault tip was already counted, or it does not match a pending payout.');
+      return true;
+    }
     const settled = applyVaultPayout(this.store, this.config.vaultUsername, payout, dedupeKey);
     if (!settled) {
       if (ctx) await ctx.reply('That vault tip was already counted, or it does not match a pending payout.');
@@ -831,17 +984,28 @@ Done. Results below.`, { parse_mode: 'HTML' }).catch(() => undefined);
     }
     const kind = this.store.payouts(settled.roundId).find((p) => p.id === settled.id)?.kind;
     const verb = kind === 'refund' ? 'Refunded in the group' : 'Paid in the group';
-    const note = `${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`;
-    if (ctx && !this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
-    if (this.groupId !== null) await this.say(note);
-    else if (ctx && this.inGroup(ctx)) await ctx.reply(note, { parse_mode: 'HTML' });
+    await noteTo(`${verb}: ${at(settled.username)} ${money(settled.amountMicro, this.config.token)} (round #${settled.roundId}).`);
     return true;
   }
 
   async handleTip(parsed: ParsedTip, key: string, source: 'direct' | 'forward' | 'admin', ctx?: Context): Promise<void> {
-    const out = applyTip(this.store, this.s, parsed, key, source, Date.now(), this.validTopics());
+    const routed = routeConfirmedTip(this.store, this.s, parsed, key, source, Date.now(), this.validTopics());
     // Outside the group (e.g. a DM forward) answer the sender directly; group gets the public notice.
     const reply = (t: string) => (ctx && !this.inGroup(ctx) ? ctx.reply(t, { parse_mode: 'HTML' }) : Promise.resolve());
+    if (routed.dest === 'locker' || routed.dest === 'faucet') {
+      if (routed.outcome.status === 'duplicate') {
+        if (ctx) await ctx.reply('That tip was already counted.');
+        return;
+      }
+      if (!ctx || this.inGroup(ctx)) return;
+      const t =
+        routed.dest === 'locker'
+          ? `Locker: ${at(routed.outcome.sender)} +${money(routed.outcome.amountMicro, this.config.token)}. Yours only. Balance ${money(routed.outcome.balanceMicro, this.config.token)}.`
+          : `${at(routed.outcome.sender)} donated ${money(routed.outcome.amountMicro, this.config.token)} to the faucet. Locker balances were not touched. Faucet: ${money(routed.outcome.poolMicro, this.config.token)}.`;
+      await ctx.reply(t, { parse_mode: 'HTML' });
+      return;
+    }
+    const out = routed.outcome;
     if (out.status === 'duplicate') {
       if (ctx) await ctx.reply('That tip was already counted.');
       return;
