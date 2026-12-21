@@ -159,13 +159,15 @@ Player-facing name for the sponsored free game (called "big" in code: `bigGame.t
 
 Your coins, held for you. **This is not a loan.** No interest. The vault does not lend another player's funds, and a draw cannot go above your available balance. A later tip, including any extra past a draw, increases your balance. A loan bot rejects that extra. This locker accepts it.
 
-It uses the Cwallet bot already in the group (**@cctip_bot**). Same as a trivia entry or a winner payout: someone sends `/tip` in Telegram, @cctip_bot posts the confirmation, and that message is the ledger. Degen Arena has no wallet and never sends the money.
+It uses the Cwallet bot (**@cctip_bot**). The player sends `/tip` for an amount they choose, @cctip_bot posts the confirmation, and that message is the ledger. Degen Arena has no wallet and never sends the money.
 
-The sender is the username inside that confirmation (`@alice tipped @vault 1.00 USDC`), not the Telegram account that posted it (that account is @cctip_bot). If the confirmation drops the tag, the bot uses the player's own `/tip` from the previous 15 minutes, same as an Open Tab sponsor tip.
+The locker lives in a **private chat** with the bot. `/locker`, `/draw`, `/drip`, and `/faucet` in the trivia group do not show a balance or an amount. A plain tip sent in that private chat credits the sender's locker. A tip with no tag in the trivia group is still a trivia entry. `#opentab` and `#dad` are unchanged.
 
-- **Add coins:** `/tip 1.00 USDC @YourVault #locker`. Only that sender's locker increases. A tip with no `#locker` is still a trivia entry. `#opentab` and `#dad` are unchanged.
-- **Balance:** `/locker` shows what is available (on the books, minus a draw @cctip_bot has not confirmed).
-- **Draw:** `/draw 0.40` posts the line the vault account sends through @cctip_bot, `/tip 0.40 USDC @you`, the same shape as a winner payout. The amount is reserved immediately. The balance drops when @cctip_bot confirms the vault's tip. A second draw waits for that confirmation. A draw above the available balance is refused.
+The sender is the username inside the confirmation (`@alice tipped @vault 1.00 USDC`), not the Telegram account that posted it (that account is @cctip_bot). If the confirmation drops the tag, the bot uses the player's own `/tip` from the previous 15 minutes, same as an Open Tab sponsor tip.
+
+- **Add coins:** in a private chat, `/tip 1.00 USDC @YourVault`. In the trivia group, add `#locker` so it is not an entry. Only that sender's locker increases.
+- **Balance:** `/locker` in private shows what is available (on the books, minus a draw @cctip_bot has not confirmed).
+- **Draw:** `/draw 0.40` in private posts the line the vault account sends through @cctip_bot, `/tip 0.40 USDC @you`, the same shape as a winner payout. The amount is reserved immediately. The balance drops when @cctip_bot confirms the vault's tip. A second draw waits for that confirmation. A draw above the available balance is refused. The trivia group is not told the amount.
 
 ### Faucet
 
@@ -200,10 +202,10 @@ The menus are kept short on purpose.
 | `/setcountdown 10` | Open Tab: start delay in minutes |
 | `/setbigsplit 60 30 10` | Open Tab top-3 split (descending, totals 100) |
 | `/credit @user 0.25 [#opentab]` | Manually credit a tip you verified in the vault. `#locker` and `#faucet` work here too |
-| `/locker` | Your locker balance. Not a loan |
-| `/draw 0.40` | Draw your own coins, up to the available balance. Posts the vault `/tip` line |
-| `/faucet` | Donated faucet pool, and how to opt in |
-| `/drip` | One faucet drip when your locker is rinsed to zero |
+| `/locker` | Private chat: your locker balance. Not a loan. The group hides the number |
+| `/draw 0.40` | Private chat: draw your own coins, up to the available balance. Posts the vault `/tip` line |
+| `/faucet` | Private chat: donated faucet pool, and how to opt in |
+| `/drip` | Private chat: one faucet drip when your locker is rinsed to zero |
 | `/testround` | Free test round now: anyone plays, no entry, no pot, no payouts |
 | `/cancelbig` | Cancel an Open Tab countdown or live game; pool is kept |
 

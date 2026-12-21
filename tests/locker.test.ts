@@ -295,7 +295,7 @@ describe('faucet', () => {
   });
 });
 
-describe('locker commands in the group', () => {
+describe('locker commands stay private', () => {
   const ADMIN = 7;
   const PLAYER = 8;
   const OTHER = 9;
@@ -332,41 +332,69 @@ describe('locker commands in the group', () => {
         },
       } as never);
     };
-    const say = async (userId: number, text: string) => {
+    const say = async (userId: number, text: string, inGroup = true) => {
       const entities = text.startsWith('/') ? [{ type: 'bot_command', offset: 0, length: text.split(' ')[0].length }] : undefined;
       await tb.bot.handleUpdate({
         update_id: ++updateId,
         message: {
           message_id: 1000 + updateId,
           date: 10 + updateId,
-          chat: groupChat,
+          chat: inGroup ? groupChat : { id: userId, type: 'private', first_name: 'U' },
           from: { id: userId, is_bot: false, first_name: 'U', username: `user${userId}` },
           text,
           entities,
         },
       } as never);
     };
-    const sent = () => calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.payload.text ?? ''));
-    return { store, wallet, say, sent };
+    const sent = () => calls.filter((c) => c.method === 'sendMessage').map((c) => ({ chatId: c.payload.chat_id, text: String(c.payload.text ?? '') }));
+    const groupTexts = () => sent().filter((m) => m.chatId === GROUP).map((m) => m.text);
+    return { tb, store, wallet, say, sent, groupTexts };
   }
 
-  it('credits the parsed sender, draws with a vault tip line, and waits for that confirmation', async () => {
+  it('hides the balance in the trivia group and draws only in private', async () => {
     const t = setup();
     await t.wallet('@user8 tipped @vault 1.00 USDC #locker', 100);
     expect(lockerOf(t.store, 'user8').balanceMicro).toBe(1_000_000);
     expect(t.store.balance('user8')).toBe(0);
+    expect(t.groupTexts().join('\n')).not.toContain('1.00');
     await t.say(PLAYER, '/locker');
-    expect(t.sent().at(-1)).toContain('1.00 USDC');
-    expect(t.sent().at(-1)?.toLowerCase()).toContain('not a loan');
+    expect(t.sent().at(-1)?.text).toContain('private chat');
+    expect(t.sent().at(-1)?.text).not.toContain('1.00');
     await t.say(PLAYER, '/draw 0.40');
-    expect(t.sent().at(-1)).toContain('/tip 0.40 USDC @user8');
+    expect(lockerOf(t.store, 'user8').availableMicro).toBe(1_000_000);
+    await t.say(PLAYER, '/locker', false);
+    expect(t.sent().at(-1)?.text).toContain('1.00 USDC');
+    expect(t.sent().at(-1)?.text.toLowerCase()).toContain('not a loan');
+    expect(t.sent().at(-1)?.chatId).toBe(PLAYER);
+    await t.say(PLAYER, '/draw 0.40', false);
+    expect(t.sent().at(-1)?.text).toContain('/tip 0.40 USDC @user8');
+    expect(t.sent().at(-1)?.chatId).toBe(PLAYER);
+    expect(t.groupTexts().join('\n')).not.toContain('/tip 0.40');
     expect(lockerOf(t.store, 'user8').availableMicro).toBe(600_000);
-    await t.say(OTHER, '/draw 0.10');
+    await t.say(OTHER, '/draw 0.10', false);
     expect(lockerOf(t.store, 'user8').balanceMicro).toBe(1_000_000);
     await t.wallet('@vault tipped @user8 0.40 USDC', 101);
     expect(lockerOf(t.store, 'user8').balanceMicro).toBe(600_000);
+    expect(t.groupTexts().join('\n')).not.toContain('0.60');
     expect(t.store.balance('user8')).toBe(0);
     expect(t.store.balance('user9')).toBe(0);
+  });
+
+  it('treats a plain tip in private as that sender locker deposit', async () => {
+    const t = setup();
+    await t.tb.bot.handleUpdate({
+      update_id: 50,
+      message: {
+        message_id: 50,
+        date: 300,
+        chat: { id: PLAYER, type: 'private', first_name: 'U' },
+        from: { id: 99, is_bot: true, first_name: 'Cwallet', username: 'cctip_bot' },
+        text: '@user8 tipped @vault 2 USDC',
+      },
+    } as never);
+    expect(lockerOf(t.store, 'user8').balanceMicro).toBe(2_000_000);
+    expect(t.store.balance('user8')).toBe(0);
+    expect(t.groupTexts().join('\n')).not.toContain('2.00');
   });
 
   it('does not turn a normal locker tip or a trivia entry into a faucet donation', async () => {
