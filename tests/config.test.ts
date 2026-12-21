@@ -20,6 +20,9 @@ describe('config defaults', () => {
     expect(cfg.defaults.paidTopic).toBe('general');
     expect(cfg.vaultUsername).toBe('triviavault');
     expect(cfg.cctipUsername).toBe('cctip_bot');
+    expect(cfg.lockerTag).toBe('#locker');
+    expect(cfg.faucetTag).toBe('#faucet');
+    expect(cfg.faucetDripMicro).toBe(100_000);
   });
   it('requires BOT_TOKEN by default and validates inputs', () => {
     expect(() => loadConfig({})).toThrow(/BOT_TOKEN/);

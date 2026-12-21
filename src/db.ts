@@ -85,6 +85,35 @@ CREATE TABLE IF NOT EXISTS payouts (
   created_at INTEGER NOT NULL,
   paid_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS locker_accounts (
+  username TEXT PRIMARY KEY,
+  balance_micro INTEGER NOT NULL DEFAULT 0,
+  drip_locked INTEGER NOT NULL DEFAULT 0,
+  refilled INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS locker_outgoing (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL,
+  amount_micro INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('draw','drip')),
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL,
+  confirmed_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS locker_events (
+  dedupe_key TEXT PRIMARY KEY,
+  sender TEXT NOT NULL,
+  amount_micro INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('credit','donation')),
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS faucet_ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  amount_micro INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
 `;
 
 /** paid = entry round, big = sponsored trivia freeroll, dad = Degens Against Decency with a sponsored prize. */
@@ -92,6 +121,24 @@ export type RoundKind = 'paid' | 'big' | 'dad';
 
 /** Which sponsor pool a tagged tip feeds. */
 export type SponsorPool = 'big' | 'dad';
+
+/** Sponsor pools, plus personal-locker and faucet intents remembered from a player's own /tip. */
+export type PendingPool = SponsorPool | 'locker' | 'faucet';
+
+export interface LockerAccount {
+  username: string;
+  balance_micro: number;
+  drip_locked: number;
+  refilled: number;
+}
+
+export interface LockerOutgoing {
+  id: number;
+  username: string;
+  amount_micro: number;
+  kind: 'draw' | 'drip';
+  status: string;
+}
 
 export interface RoundRow {
   id: number;
@@ -224,7 +271,7 @@ export class Store {
       .run(t.dedupeKey, t.sender, t.amountMicro, t.kind, t.source, Date.now());
     return r.changes === 1;
   }
-  addPendingTag(sender: string, amountMicro: number, now = Date.now(), topic: string | null = null, pool: SponsorPool = 'big'): void {
+  addPendingTag(sender: string, amountMicro: number, now = Date.now(), topic: string | null = null, pool: PendingPool = 'big'): void {
     this.db
       .prepare('INSERT INTO pending_tags(sender,amount_micro,topic,pool,created_at) VALUES(?,?,?,?,?)')
       .run(sender.toLowerCase(), amountMicro, topic, pool, now);
@@ -233,11 +280,28 @@ export class Store {
   takePendingTag(sender: string, amountMicro: number, windowMs: number, now = Date.now()): { found: boolean; topic: string | null; pool: SponsorPool } {
     this.db.prepare('DELETE FROM pending_tags WHERE created_at < ?').run(now - windowMs);
     const r = this.db
-      .prepare('SELECT id, topic, pool FROM pending_tags WHERE sender=? AND amount_micro=? ORDER BY created_at LIMIT 1')
+      .prepare(`SELECT id, topic, pool FROM pending_tags WHERE sender=? AND amount_micro=? AND pool IN ('big','dad') ORDER BY created_at LIMIT 1`)
       .get(sender.toLowerCase(), amountMicro) as { id: number; topic: string | null; pool: string } | undefined;
     if (!r) return { found: false, topic: null, pool: 'big' };
     this.db.prepare('DELETE FROM pending_tags WHERE id=?').run(r.id);
     return { found: true, topic: r.topic, pool: r.pool === 'dad' ? 'dad' : 'big' };
+  }
+  /** True when an untagged confirmation should still follow the Open Tab or DA&D path. Does not consume the tag. */
+  hasPendingSponsor(sender: string, amountMicro: number, windowMs: number, now = Date.now()): boolean {
+    const r = this.db
+      .prepare(`SELECT id FROM pending_tags WHERE sender=? AND amount_micro=? AND pool IN ('big','dad') AND created_at >= ? LIMIT 1`)
+      .get(sender.toLowerCase(), amountMicro, now - windowMs) as { id: number } | undefined;
+    return !!r;
+  }
+  /** Consume a remembered #locker or #faucet intent. Sponsor tags are left for the trivia ledger. */
+  takeLockerIntent(sender: string, amountMicro: number, windowMs: number, now = Date.now()): { found: boolean; pool: 'locker' | 'faucet' } {
+    this.db.prepare('DELETE FROM pending_tags WHERE created_at < ?').run(now - windowMs);
+    const r = this.db
+      .prepare(`SELECT id, pool FROM pending_tags WHERE sender=? AND amount_micro=? AND pool IN ('locker','faucet') ORDER BY created_at LIMIT 1`)
+      .get(sender.toLowerCase(), amountMicro) as { id: number; pool: string } | undefined;
+    if (!r) return { found: false, pool: 'locker' };
+    this.db.prepare('DELETE FROM pending_tags WHERE id=?').run(r.id);
+    return { found: true, pool: r.pool === 'faucet' ? 'faucet' : 'locker' };
   }
 
   // sponsor pool
@@ -344,5 +408,96 @@ export class Store {
   recordPayoutConfirm(dedupeKey: string): boolean {
     const r = this.db.prepare('INSERT OR IGNORE INTO payout_confirms(dedupe_key,created_at) VALUES(?,?)').run(dedupeKey, Date.now());
     return r.changes === 1;
+  }
+  payoutConfirmSeen(dedupeKey: string): boolean {
+    const r = this.db.prepare('SELECT 1 AS n FROM payout_confirms WHERE dedupe_key=?').get(dedupeKey) as { n: number } | undefined;
+    return !!r;
+  }
+
+  // personal locker and faucet. Trivia balances and sponsor pools are never written here.
+  recordLockerEvent(t: { dedupeKey: string; sender: string; amountMicro: number; kind: 'credit' | 'donation' }): boolean {
+    const r = this.db
+      .prepare('INSERT OR IGNORE INTO locker_events(dedupe_key,sender,amount_micro,kind,created_at) VALUES(?,?,?,?,?)')
+      .run(t.dedupeKey, t.sender.toLowerCase(), t.amountMicro, t.kind, Date.now());
+    return r.changes === 1;
+  }
+  lockerAccount(username: string): LockerAccount | undefined {
+    return this.db.prepare('SELECT username, balance_micro, drip_locked, refilled FROM locker_accounts WHERE username=?').get(username.toLowerCase()) as
+      | LockerAccount
+      | undefined;
+  }
+  /** Add this player's own coins. A drip lock notes the refill when the balance was zero. */
+  creditLocker(username: string, micro: number): number {
+    const name = username.toLowerCase();
+    this.db
+      .prepare(
+        `INSERT INTO locker_accounts(username, balance_micro, drip_locked, refilled, updated_at) VALUES(?,?,0,0,?)
+         ON CONFLICT(username) DO UPDATE SET
+           refilled = CASE WHEN locker_accounts.drip_locked = 1 AND locker_accounts.balance_micro = 0 THEN 1 ELSE locker_accounts.refilled END,
+           balance_micro = locker_accounts.balance_micro + excluded.balance_micro,
+           updated_at = excluded.updated_at`,
+      )
+      .run(name, micro, Date.now());
+    return this.lockerAccount(name)!.balance_micro;
+  }
+  /**
+   * Subtract a confirmed draw. When the balance lands on zero after a refill, the faucet drip may be claimed again.
+   * Returns the new balance, or null when the account cannot cover the amount.
+   */
+  debitLocker(username: string, micro: number): number | null {
+    const name = username.toLowerCase();
+    const res = this.db
+      .prepare(
+        `UPDATE locker_accounts SET
+           drip_locked = CASE WHEN balance_micro = ? AND refilled = 1 THEN 0 ELSE drip_locked END,
+           refilled = CASE WHEN balance_micro = ? AND refilled = 1 THEN 0 ELSE refilled END,
+           balance_micro = balance_micro - ?,
+           updated_at = ?
+         WHERE username = ? AND balance_micro >= ?`,
+      )
+      .run(micro, micro, micro, Date.now(), name, micro);
+    if (res.changes !== 1) return null;
+    return this.lockerAccount(name)!.balance_micro;
+  }
+  /** A confirmed drip was paid. The locker balance is not changed. */
+  markDripTaken(username: string): void {
+    this.db.prepare('UPDATE locker_accounts SET drip_locked=1, refilled=0, updated_at=? WHERE username=?').run(Date.now(), username.toLowerCase());
+  }
+  pendingOutgoing(username: string): LockerOutgoing | undefined {
+    return this.db
+      .prepare(`SELECT id, username, amount_micro, kind, status FROM locker_outgoing WHERE username=? AND status='pending' ORDER BY id LIMIT 1`)
+      .get(username.toLowerCase()) as LockerOutgoing | undefined;
+  }
+  pendingOutgoingAmount(username: string, amountMicro: number): LockerOutgoing | undefined {
+    return this.db
+      .prepare(
+        `SELECT id, username, amount_micro, kind, status FROM locker_outgoing WHERE username=? AND status='pending' AND amount_micro=? ORDER BY id LIMIT 1`,
+      )
+      .get(username.toLowerCase(), amountMicro) as LockerOutgoing | undefined;
+  }
+  insertOutgoing(username: string, amountMicro: number, kind: 'draw' | 'drip'): void {
+    this.db
+      .prepare('INSERT INTO locker_outgoing(username, amount_micro, kind, created_at) VALUES(?,?,?,?)')
+      .run(username.toLowerCase(), amountMicro, kind, Date.now());
+  }
+  markOutgoingConfirmed(id: number): boolean {
+    return this.db.prepare(`UPDATE locker_outgoing SET status='confirmed', confirmed_at=? WHERE id=? AND status='pending'`).run(Date.now(), id).changes === 1;
+  }
+  reservedDraw(username: string): number {
+    const r = this.db
+      .prepare(`SELECT COALESCE(SUM(amount_micro),0) AS s FROM locker_outgoing WHERE username=? AND status='pending' AND kind='draw'`)
+      .get(username.toLowerCase()) as { s: number };
+    return r.s;
+  }
+  reservedDrips(): number {
+    const r = this.db.prepare(`SELECT COALESCE(SUM(amount_micro),0) AS s FROM locker_outgoing WHERE status='pending' AND kind='drip'`).get() as { s: number };
+    return r.s;
+  }
+  faucetAdd(amountMicro: number, reason: string): void {
+    this.db.prepare('INSERT INTO faucet_ledger(amount_micro, reason, created_at) VALUES(?,?,?)').run(amountMicro, reason, Date.now());
+  }
+  faucetBalance(): number {
+    const r = this.db.prepare('SELECT COALESCE(SUM(amount_micro),0) AS s FROM faucet_ledger').get() as { s: number };
+    return r.s;
   }
 }

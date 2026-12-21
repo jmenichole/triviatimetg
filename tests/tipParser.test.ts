@@ -47,8 +47,8 @@ describe('parseTipConfirmation', () => {
 
 describe('parseTipCommand', () => {
   it('reads amount-first and recipient-first forms with the tag', () => {
-    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame', opts)).toEqual({ recipient: 'triviavault', amountMicro: 50_000_000, token: 'USDC', tagged: true, topic: null, dadTagged: false });
-    expect(parseTipCommand('/tip@cctip_bot @TriviaVault 0.25 USDC', opts)).toEqual({ recipient: 'triviavault', amountMicro: 250_000, token: 'USDC', tagged: false, topic: null, dadTagged: false });
+    expect(parseTipCommand('/tip 50 USDC @TriviaVault #biggame', opts)).toEqual({ recipient: 'triviavault', amountMicro: 50_000_000, token: 'USDC', tagged: true, topic: null, dadTagged: false, lockerTagged: false, faucetTagged: false });
+    expect(parseTipCommand('/tip@cctip_bot @TriviaVault 0.25 USDC', opts)).toEqual({ recipient: 'triviavault', amountMicro: 250_000, token: 'USDC', tagged: false, topic: null, dadTagged: false, lockerTagged: false, faucetTagged: false });
   });
   it('reads the Degens Against Decency sponsor tag only when configured, and never as a Big Game tip', () => {
     const d = { ...opts, dadTag: '#dad' };

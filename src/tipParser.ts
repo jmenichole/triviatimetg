@@ -15,6 +15,8 @@ export interface ParsedTip {
   tagged: boolean; // message contained the Big Game tag
   topic?: string | null; // category named after the tag, if any
   dadTagged?: boolean; // message contained the Degens Against Decency sponsor tag (and not the Big Game tag)
+  lockerTagged?: boolean; // personal locker deposit. Not a sponsor tag and not a faucet donation.
+  faucetTagged?: boolean; // opted-in faucet donation. Never set on a normal locker or entry tip.
 }
 
 export interface ParseOptions {
@@ -22,6 +24,8 @@ export interface ParseOptions {
   token?: string; // default USDC
   tag?: Tags; // Open Tab sponsor tag(s); default #opentab and #biggame
   dadTag?: string; // Degens Against Decency sponsor tag, e.g. #dad. Unset: never matched.
+  lockerTag?: string; // Personal locker tag, e.g. #locker. Unset: never matched.
+  faucetTag?: string; // Faucet donation tag, e.g. #faucet. Unset: never matched.
 }
 
 const USER = '@([A-Za-z0-9_]{3,32})';
@@ -69,6 +73,13 @@ function stripFormatting(text: string): string {
 export type Tags = string | readonly string[];
 
 const DEFAULT_TAGS: readonly string[] = ['#opentab', '#biggame'];
+
+/** Locker and faucet tags never override an Open Tab or DA&D tag. Faucet wins over locker when both are present. */
+function personalTags(clean: string, opts: ParseOptions, tagged: boolean, dadTagged: boolean): { lockerTagged: boolean; faucetTagged: boolean } {
+  const faucetTagged = !tagged && !dadTagged && !!opts.faucetTag && hasTag(clean, opts.faucetTag);
+  const lockerTagged = !tagged && !dadTagged && !faucetTagged && !!opts.lockerTag && hasTag(clean, opts.lockerTag);
+  return { lockerTagged, faucetTagged };
+}
 
 function tagList(tags: Tags): readonly string[] {
   return typeof tags === 'string' ? [tags] : tags;
@@ -119,7 +130,8 @@ export function parseTipConfirmation(text: string, opts: ParseOptions): ParsedTi
     if (sender === vault) return null; // vault paying out is not an entry
     const tagged = hasTag(clean, tag);
     const dadTagged = !tagged && !!opts.dadTag && hasTag(clean, opts.dadTag);
-    return { sender, recipient, amountMicro, token: tok, tagged, topic: tagged ? topicAfterTag(clean, tag) : null, dadTagged };
+    const personal = personalTags(clean, opts, tagged, dadTagged);
+    return { sender, recipient, amountMicro, token: tok, tagged, topic: tagged ? topicAfterTag(clean, tag) : null, dadTagged, ...personal };
   }
   return null;
 }
@@ -157,6 +169,8 @@ export interface ParsedTipCommand {
   tagged: boolean;
   topic: string | null;
   dadTagged: boolean;
+  lockerTagged: boolean;
+  faucetTagged: boolean;
 }
 
 /**
@@ -183,7 +197,8 @@ export function parseTipCommand(text: string, opts: ParseOptions): ParsedTipComm
   if (tok.toUpperCase() !== token || recipient.toLowerCase() !== vault) return null;
   const tagged = hasTag(clean, tag);
   const dadTagged = !tagged && !!opts.dadTag && hasTag(clean, opts.dadTag);
-  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged, topic: tagged ? topicAfterTag(clean, tag) : null, dadTagged };
+  const personal = personalTags(clean, opts, tagged, dadTagged);
+  return { recipient: recipient.toLowerCase(), amountMicro, token: tok.toUpperCase(), tagged, topic: tagged ? topicAfterTag(clean, tag) : null, dadTagged, ...personal };
 }
 
 /** Stable key used to make sure the same confirmation is never credited twice. */
