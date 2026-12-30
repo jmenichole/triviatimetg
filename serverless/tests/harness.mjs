@@ -1,0 +1,126 @@
+// Copyright (c) 2026 Jamie Vargas. All rights reserved.
+// Test doubles: an in-memory store with the same methods as tgcloud/lib/store.js, a fake Bot API
+// that records calls, a manual task queue, and a clock we move by hand.
+
+export function memStore(clock) {
+  const st = { settings: {}, group: null, users: new Map(), tips: new Set(), games: new Map(), players: [], answers: [], payouts: [], ids: { game: 0, player: 0, payout: 0 } };
+  const clone = (x) => (x === null || x === undefined ? x : JSON.parse(JSON.stringify(x)));
+  return {
+    _st: st,
+    async getSettings() { return clone(st.settings); },
+    async saveSettings(p) { st.settings = { ...st.settings, ...p }; return clone(st.settings); },
+    async getGroup() { return st.group; },
+    async setGroup(id) { st.group = id; },
+    async upsertUser({ id, username, name }) {
+      const u = st.users.get(id) ?? { id, balanceMicro: 0 };
+      st.users.set(id, { ...u, username, name, updatedAt: clock.now() });
+    },
+    async getUser(id) { return clone(st.users.get(id) ?? null); },
+    async getUserByUsername(n) { return clone([...st.users.values()].find((u) => u.username === String(n).replace(/^@/, '').toLowerCase()) ?? null); },
+    async addBalance(id, d) {
+      const u = st.users.get(id) ?? { id, username: null, name: null, balanceMicro: 0 };
+      u.balanceMicro += d;
+      st.users.set(id, u);
+      return u.balanceMicro;
+    },
+    async chargeBalance(id, a) {
+      const u = st.users.get(id);
+      if (!u || u.balanceMicro < a) return false;
+      u.balanceMicro -= a;
+      return true;
+    },
+    async usersWithBalance(min) { return clone([...st.users.values()].filter((u) => u.balanceMicro >= min)); },
+    async recordTip(key) { if (st.tips.has(key)) return false; st.tips.add(key); return true; },
+    async createGame(f) {
+      const id = ++st.ids.game;
+      const g = { id, currentQ: -1, phase: '', applyCut: true, ...clone(f), createdAt: clock.now(), updatedAt: clock.now() };
+      st.games.set(id, g);
+      return clone(g);
+    },
+    async getGame(id) { return clone(st.games.get(Number(id)) ?? null); },
+    async updateGame(id, patch, expect = {}) {
+      const g = st.games.get(Number(id));
+      if (!g) return false;
+      for (const [k, v] of Object.entries(expect)) if (g[k] !== v) return false;
+      Object.assign(g, clone(patch), { updatedAt: clock.now() });
+      return true;
+    },
+    async findGames({ status }) { return clone([...st.games.values()].filter((g) => status.includes(g.status))); },
+    async addPlayer(gameId, p) {
+      if (st.players.some((x) => x.gameId === gameId && x.userId === p.userId)) return false;
+      st.players.push({ id: ++st.ids.player, gameId, alive: true, outAtQ: null, ...p });
+      return true;
+    },
+    async listPlayers(gameId) { return clone(st.players.filter((p) => p.gameId === Number(gameId))); },
+    async getPlayer(gameId, userId) { return clone(st.players.find((p) => p.gameId === Number(gameId) && p.userId === Number(userId)) ?? null); },
+    async eliminate(gameId, ids, q) {
+      for (const p of st.players) if (p.gameId === Number(gameId) && ids.map(Number).includes(p.userId)) Object.assign(p, { alive: false, outAtQ: q });
+    },
+    async addAnswer(a) {
+      if (st.answers.some((x) => x.gameId === a.gameId && x.userId === a.userId && x.qIndex === a.qIndex)) return false;
+      st.answers.push({ ...a });
+      return true;
+    },
+    async hasAnswer(g, u, q) { return st.answers.some((x) => x.gameId === Number(g) && x.userId === Number(u) && x.qIndex === q); },
+    async listAnswers(gameId) { return clone(st.answers.filter((a) => a.gameId === Number(gameId))); },
+    async addPayouts(list) {
+      const out = list.map((p) => ({ id: ++st.ids.payout, status: 'pending', createdAt: clock.now(), paidAt: null, ...p }));
+      st.payouts.push(...out);
+      return clone(out);
+    },
+    async listPayouts({ gameId, status } = {}) {
+      return clone(st.payouts.filter((p) => (gameId === undefined || p.gameId === Number(gameId)) && (!status || p.status === status)));
+    },
+    async markPayoutPaid(id) {
+      const p = st.payouts.find((x) => x.id === Number(id) && x.status === 'pending');
+      if (!p) return null;
+      p.status = 'paid';
+      p.paidAt = clock.now();
+      return clone(p);
+    },
+  };
+}
+
+export function fakeApi({ admins = [] } = {}) {
+  const calls = [];
+  let msgId = 100;
+  const handler = {
+    get(_t, method) {
+      if (method === 'calls') return calls;
+      if (method === 'sent') return (chatId) => calls.filter((c) => c.method === 'sendMessage' && (chatId === undefined || c.params.chat_id === chatId)).map((c) => c.params.text);
+      return async (params) => {
+        calls.push({ method, params });
+        if (method === 'sendMessage') return { message_id: ++msgId, chat: { id: params.chat_id } };
+        if (method === 'getChatMember') return { status: admins.includes(params.user_id) ? 'administrator' : 'member' };
+        if (method === 'getChatAdministrators') return admins.map((id) => ({ status: 'administrator', user: { id, is_bot: false } }));
+        if (method === 'getMe') return { id: 1, username: 'tilt_test_bot', is_bot: true };
+        return true;
+      };
+    },
+  };
+  return new Proxy({}, handler);
+}
+
+export function harness(opts = {}) {
+  let t = opts.start ?? 1_800_000_000_000;
+  const clock = { now: () => t, advance: (ms) => { t += ms; } };
+  const queue = [];
+  const store = memStore(clock);
+  const api = fakeApi(opts);
+  const tasks = { enqueue: async (name, input, o = {}) => { queue.push({ name, input, runAt: t + (o.delay ?? 0) * 1000 }); } };
+  const deps = { store, api, tasks, now: clock.now, botUsername: async () => 'tilt_test_bot', rand: (n) => 0 };
+  return { deps, store, api, clock, queue };
+}
+
+/** Run every due task in time order, moving the clock to each one. `beforeTask` can answer questions. */
+export async function drain(h, runners, { beforeTask, maxSteps = 500 } = {}) {
+  for (let i = 0; i < maxSteps && h.queue.length; i++) {
+    h.queue.sort((a, b) => a.runAt - b.runAt);
+    const job = h.queue.shift();
+    if (job.runAt > h.clock.now()) h.clock.advance(job.runAt - h.clock.now());
+    if (beforeTask) await beforeTask(job);
+    await runners[job.name](h.deps, job.input);
+  }
+}
+
+export const user = (id, username, extra = {}) => ({ id, username, first_name: username, is_bot: false, ...extra });

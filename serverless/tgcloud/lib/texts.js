@@ -1,0 +1,223 @@
+// Copyright (c) 2026 Jamie Vargas. All rights reserved.
+// All user-facing copy. HTML parse mode; everything dynamic goes through esc().
+// Rules: no emoji anywhere. Short lines. Players get an "entry", never anything else.
+// Legal and money lines stay plain.
+
+import { BRAND_NAME } from './brand.js';
+import { bpsToPercent, formatAmount } from './money.js';
+
+export const FREE_TO_PLAY = 'Free to play. No purchase necessary.';
+export const ADULTS_ONLY = '18+ only. Void where prohibited. Skill contest: score and speed decide it, never chance.';
+
+export function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+export function at(username) {
+  return username ? `@${esc(username)}` : 'someone';
+}
+export function money(micro, token = 'USDC') {
+  return `${formatAmount(micro)} ${esc(token)}`;
+}
+/** Ready-to-copy line the admin sends from the vault account. */
+export function tipLine(username, micro, token = 'USDC') {
+  return `/tip ${formatAmount(micro)} ${token} @${username}`;
+}
+function more(lines) {
+  return `<blockquote expandable>${lines.join('\n')}</blockquote>`;
+}
+
+export const WIN_MODE_LABEL = { top: 'Top score', last: 'Last one right' };
+export const TIE_RULE_LABEL = { split: 'Split it', fastest: 'Fastest takes all' };
+
+export function sponsorCredit(g) {
+  return g.sponsorUsername ? `Sponsored by ${at(g.sponsorUsername)}. Say thanks.` : `Sponsored by ${esc(g.sponsorName || 'a legend')}. Say thanks.`;
+}
+
+export function winModeLine(g) {
+  if (g.winMode === 'last') return `Last one right. Miss once, you're out. If everyone left misses: ${TIE_RULE_LABEL[g.tieRule].toLowerCase()}.`;
+  return 'Top score. Everyone tied for the top splits it.';
+}
+
+export function welcomeText(s) {
+  return [
+    `<b>${BRAND_NAME}</b>`,
+    'Trivia for the chronically online. Most right wins. Fastest breaks ties.',
+    `Anyone can sponsor a free game from ${money(s.sponsorMinMicro, s.token)}: /sponsor`,
+    `${FREE_TO_PLAY} Sponsored games only.`,
+  ].join('\n');
+}
+
+export function rulesText(s) {
+  const vault = esc(s.vaultUsername || 'VAULT');
+  return [
+    `<b>${BRAND_NAME}: Trivia</b>`,
+    'Most right answers wins. Fastest time breaks ties.',
+    `<b>${ADULTS_ONLY}</b>`,
+    '',
+    '<b>Sponsored games (free)</b>',
+    `<b>${FREE_TO_PLAY}</b>`,
+    `Someone puts up ${money(s.sponsorMinMicro, s.token)}+. You play for it. /sponsor to be that someone.`,
+    more([
+      'Sponsor picks: win mode, max players, 5-20 questions, topic.',
+      'Top score: everyone tied for the top score splits.',
+      "Last one right: miss once and you're out. If everyone left misses the same one, the sponsor's tie rule decides: split, or fastest takes all.",
+      `At least ${s.minPlayers} players or it's off and the sponsor gets a full refund.`,
+      `Min ${money(s.winnerFloorMicro, s.token)} per winner. If a split would go under that, the fastest tied players take it.`,
+      `House cut is ${bpsToPercent(s.cutBps)}%, and on sponsored games the sponsor decides if it applies.`,
+      'One seat per Telegram account. Brand new accounts sit this one out.',
+      'Sponsor money only funds the prize. It buys no seat, no answers, no edge.',
+    ]),
+    '',
+    '<b>Paid rounds</b>',
+    `Entry: ${money(s.entryPriceMicro, s.token)}. Paste in the group:`,
+    `<code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(s.token)} @${vault}</code>`,
+    more([
+      'Then forward the Cwallet confirmation to me. Bots cannot see other bots, so the forward is your receipt.',
+      `Starts at a ${money(s.minPotMicro, s.token)} pot. Pot = entries minus ${bpsToPercent(s.cutBps)}% house cut.`,
+      'One entry per round per account. Extra credit carries over. /balance shows yours.',
+      'Nobody gets one right, or it gets cancelled: entries are refunded.',
+    ]),
+    '',
+    '<b>How it plays</b>',
+    `${Math.round(s.questionMs / 1000)}s per question. First tap counts. No take-backs.`,
+    'Winners are paid from the vault by an admin. The bot never touches money. Telegram username required.',
+  ].join('\n');
+}
+
+export function sponsorSetupText(setup, pv, s, topicLabel) {
+  const lines = [
+    `<b>Sponsor a game: ${money(setup.amountMicro, s.token)}</b>`,
+    `Mode: <b>${WIN_MODE_LABEL[setup.winMode]}</b>`,
+  ];
+  if (setup.winMode === 'last') lines.push(`If everyone left misses: <b>${TIE_RULE_LABEL[setup.tieRule]}</b>`);
+  lines.push(
+    `Max players: <b>${setup.maxPlayers}</b>`,
+    `Questions: <b>${pv.questions}</b>${pv.questions < setup.questionCount ? ` (topic only has ${pv.questions})` : ''}`,
+    `Topic: <b>${esc(topicLabel)}</b>`,
+    `House cut ${bpsToPercent(s.cutBps)}%: <b>${setup.applyCut ? 'on' : 'off'}</b>`,
+    '',
+    `<b>Prize after cut: ${money(pv.prizeMicro, s.token)}</b>${pv.cutMicro ? ` (cut ${money(pv.cutMicro, s.token)})` : ''}`,
+    'Tap Fund it when it looks right.',
+  );
+  return lines.join('\n');
+}
+
+export function fundText(g, s) {
+  const vault = esc(s.vaultUsername || 'VAULT');
+  return [
+    `<b>Game #${g.id} is set. Now fund it.</b>`,
+    'Paste this in the group:',
+    `<code>/tip ${formatAmount(g.amountMicro)} ${esc(s.token)} @${vault}</code>`,
+    'Then forward the Cwallet confirmation to me. That is how I know it landed.',
+    `Prize after cut: ${money(g.prizeMicro, s.token)}.`,
+    'Lobby opens the second the money does.',
+  ].join('\n');
+}
+
+export function lobbyText(g, s, joined, secondsLeft, topicLabel) {
+  return [
+    `<b>${BRAND_NAME}: Game #${g.id}</b>`,
+    `<b>${FREE_TO_PLAY}</b>`,
+    `<b>Prize: ${money(g.prizeMicro, s.token)}</b>`,
+    sponsorCredit(g),
+    '',
+    winModeLine(g),
+    `${g.questionCount} questions. ${Math.round(s.questionMs / 1000)}s each. Topic: ${esc(topicLabel)}.`,
+    `Joined: ${joined}/${g.maxPlayers}. Need ${s.minPlayers}.`,
+    secondsLeft > 0 ? `Starts in about ${Math.max(1, Math.ceil(secondsLeft / 60))} min, or when it fills.` : 'Starting.',
+    `<i>${ADULTS_ONLY}</i>`,
+  ].join('\n');
+}
+
+export function paidStartText(g, s, players) {
+  return [
+    `<b>${BRAND_NAME}: Paid round #${g.id}</b>`,
+    `Pot: ${money(g.prizeMicro, s.token)} (${players} entr${players === 1 ? 'y' : 'ies'}, ${bpsToPercent(s.cutBps)}% cut)`,
+    `${g.questionCount} questions. ${Math.round(s.questionMs / 1000)}s each. Top score wins, speed breaks ties.`,
+  ].join('\n');
+}
+
+export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+export function questionText(g, q, index, footer) {
+  const opts = q.options.map((o, k) => `${LETTERS[k]}. ${esc(o)}`).join('\n');
+  return `<b>Game #${g.id} · Q${index + 1}/${g.questionCount}</b>\n${esc(q.q)}\n\n${opts}\n\n${footer}`;
+}
+
+export function revealFooter(q, correctCount, extra) {
+  return [`Answer: <b>${LETTERS[q.answer]}. ${esc(q.options[q.answer])}</b> · ${correctCount} got it`, extra].filter(Boolean).join('\n');
+}
+
+export function resultText(g, s, standings, awards, note) {
+  const rows = standings.slice(0, 10).map((r, i) => `${i + 1}. ${at(r.username)}: ${r.score}/${g.playedCount ?? g.questionCount} · ${(r.totalMs / 1000).toFixed(2)}s`);
+  const lines = [`<b>Game #${g.id}: results</b>`, ...rows, ''];
+  if (awards.length) {
+    lines.push('<b>Winners</b>', ...awards.map((a) => `${at(a.username)}: ${money(a.amountMicro, s.token)}`));
+    if (note) lines.push(note);
+    lines.push('Payout is on its way from the vault.');
+  } else {
+    lines.push(note || 'Nobody got one right. Brutal.');
+  }
+  if (g.kind === 'sponsored') lines.push('', sponsorCredit(g));
+  return lines.join('\n');
+}
+
+export function paidPostText(g, s, awards) {
+  const lines = [`<b>Game #${g.id}: paid</b>`, ...awards.map((a) => `${at(a.username)}: ${money(a.amountMicro, s.token)}`)];
+  if (g.kind === 'sponsored') lines.push(sponsorCredit(g));
+  return lines.join('\n');
+}
+
+export function adminPayoutText(g, payouts, s) {
+  if (!payouts.length) return '';
+  const kind = payouts[0].kind === 'refund' ? 'Refund' : 'Payout';
+  return [
+    `<b>${kind} lines · game #${g.id}</b>`,
+    'Send from the vault, then /markpaid each id (or forward the Cwallet confirmation):',
+    ...payouts.map((p) => `#${p.id} <code>${esc(tipLine(p.username, p.amountMicro, s.token))}</code>`),
+  ].join('\n');
+}
+
+export function cancelledText(g, reason, s) {
+  const why = {
+    not_enough: `Not enough players. Need ${s.minPlayers}. Game #${g.id} is off.`,
+    admin: `Game #${g.id} got cancelled by an admin.`,
+    no_winner: `Nobody got one right in game #${g.id}.`,
+  }[reason] || `Game #${g.id} is off.`;
+  const lines = [why];
+  if (g.kind === 'sponsored') lines.push(`${at(g.sponsorUsername)} gets a full refund. Classy of you to try.`);
+  if (g.kind === 'paid') lines.push('Entries are refunded.');
+  return lines.join('\n');
+}
+
+export function crashText(g) {
+  const lines = [`Game #${g.id} broke on our end. That one's on us.`];
+  if (g.kind === 'sponsored') {
+    lines.push(`${at(g.sponsorUsername)} gets a full refund.`);
+    lines.push('Run it back once it is fixed: /sponsor');
+  } else if (g.kind === 'paid') lines.push('Entries are refunded.');
+  return lines.join('\n');
+}
+
+export function seatRefusal(code) {
+  return {
+    bot: 'Bots sit this one out.',
+    no_username: 'Set a Telegram username first. Payouts need one.',
+    too_new: 'This account is too new to play. Sorry, anti-farm rule.',
+    already: "You're already in.",
+    full: 'Lobby is full.',
+    closed: 'Lobby is closed.',
+  }[code] || 'Nope.';
+}
+
+export function answerToast(code, option) {
+  return {
+    ok: `Locked in: ${LETTERS[option] ?? '?'}. No take-backs.`,
+    not_player: "You're not in this game.",
+    eliminated: "You're out. Spectate with dignity.",
+    stale: 'Time is up for that one.',
+    closed: 'Time is up for that one.',
+    already: 'You already answered.',
+    invalid: 'Invalid option.',
+  }[code] || 'Nope.';
+}
