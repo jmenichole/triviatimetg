@@ -13,6 +13,8 @@ export function memStore(clock) {
     async setGroup(id) { st.group = id; },
     async getWelcome() { return clone(st.welcome); },
     async setWelcome(ref) { st.welcome = clone(ref); },
+    async getLastFinished() { return clone(st.lastFinished ?? null); },
+    async setLastFinished(ref) { st.lastFinished = clone(ref); },
     async upsertUser({ id, username, name }) {
       const u = st.users.get(id) ?? { id, balanceMicro: 0 };
       st.users.set(id, { ...u, username, name, updatedAt: clock.now() });

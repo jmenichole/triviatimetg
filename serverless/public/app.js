@@ -1,24 +1,38 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Mini App client. Talks to tgcloud endpoints with Telegram.WebApp.Serverless.call (it sends the
-// signed init data). The server owns all timing and scoring; this just polls and taps.
+// signed init data). The server owns all timing and scoring; this just polls, taps and dresses it up.
 (function () {
   'use strict';
   var tg = window.Telegram && window.Telegram.WebApp;
+  var Sound = window.TiltSound || { enabled: function () { return false; }, setEnabled: function () { return false; }, unlock: function () {}, play: function () {} };
   var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  var RING = 175.93; // 2 * PI * r (r = 28 in index.html)
+  var SCREENS = ['status', 'lobby', 'play', 'results'];
+  var BG = '#0b0b12';
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
   var receivedAt = 0;
   var pollTimer = null;
   var sending = false;
   var renderedKey = '';
+  var revealedKey = '';
+  var tickedSec = 0;
+  var celebrated = '';
+  var brandShown = '';
   var startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   if (tg) {
     tg.ready();
     try { tg.expand(); } catch (e) { /* older clients */ }
+    // Our look is dark whatever the Telegram theme is; match the chrome around the app to it.
+    try { tg.setHeaderColor(BG); } catch (e) { /* older clients */ }
+    try { tg.setBackgroundColor(BG); } catch (e) { /* older clients */ }
+    try { tg.setBottomBarColor(BG); } catch (e) { /* older clients */ }
   }
 
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function screen(name) { SCREENS.forEach(function (s) { show(s, s === name); }); }
 
   // "How it works": shown on the first visit, reopened from the footer link.
   var HOWTO_KEY = 'howto_seen_v1';
@@ -31,8 +45,7 @@
     if (!on) { try { window.localStorage.setItem(HOWTO_KEY, '1'); } catch (e) { /* private mode */ } }
   }
   function status(title, sub) {
-    show('status', true);
-    show('play', false);
+    screen('status');
     $('status-title').textContent = title;
     $('status-sub').textContent = sub || '';
   }
@@ -42,6 +55,45 @@
       if (kind === 'tap') tg.HapticFeedback.impactOccurred('light');
       else tg.HapticFeedback.notificationOccurred(kind);
     } catch (e) { /* optional */ }
+  }
+
+  // ---------------------------------------------------------------- sound toggle (off by default)
+  function paintSound() {
+    var on = Sound.enabled();
+    var b = $('sound-btn');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', on ? 'Sounds on' : 'Sounds off');
+  }
+  $('sound-btn').addEventListener('click', function () {
+    var on = Sound.setEnabled(!Sound.enabled());
+    paintSound();
+    haptic('tap');
+    if (on) Sound.play('tick');
+  });
+  document.addEventListener('pointerdown', function () { Sound.unlock(); }, { passive: true });
+  paintSound();
+
+  // ---------------------------------------------------------------- wordmark (name comes from the server)
+  function paintBrand(name) {
+    if (!name || name === brandShown) return;
+    brandShown = name;
+    document.title = name;
+    var el = $('brand-name');
+    el.setAttribute('aria-label', name);
+    el.innerHTML = '';
+    var words = String(name).trim().split(/\s+/);
+    var first = document.createElement('span');
+    first.className = 'w1';
+    var inner = document.createElement('span');
+    inner.textContent = words[0];
+    first.appendChild(inner);
+    el.appendChild(first);
+    if (words.length > 1) {
+      var rest = document.createElement('span');
+      rest.className = 'w2';
+      rest.textContent = words.slice(1).join(' ');
+      el.appendChild(rest);
+    }
   }
 
   function call(name, input, cb) {
@@ -74,6 +126,7 @@
     var g = s && s.game;
     if (!g) return schedule(4000);
     if (g.status === 'lobby') return schedule(2000);
+    if (g.status === 'finished') return schedule(g.result && g.result.ready ? 5000 : 1000);
     if (g.phase === 'question' && g.msLeft !== null) return schedule(Math.min(g.msLeft + 100, 1000));
     schedule(800);
   }
@@ -84,35 +137,147 @@
     return Math.max(0, g.msLeft - (Date.now() - receivedAt));
   }
 
+  function paintRing(fraction, secs) {
+    $('ring-fill').style.strokeDashoffset = (RING * (1 - Math.max(0, Math.min(1, fraction)))).toFixed(2);
+    $('ring-wrap').classList.toggle('low', secs > 0 && secs <= 3);
+  }
+
   function tick() {
     var g = state && state.game;
     if (!g) return;
-    if (g.phase === 'question') {
+    if (g.phase === 'question' && g.status === 'running') {
       var left = msLeftNow();
       var secs = Math.ceil(left / 1000);
       $('timer').textContent = String(secs);
-      $('timer').classList.toggle('low', secs <= 3);
-      $('bar-fill').style.width = (100 * left / g.timerMs).toFixed(1) + '%';
+      paintRing(left / g.timerMs, secs);
+      // Soft tick on each of the last 3 seconds (only while the question is still open).
+      if (secs >= 1 && secs <= 3 && secs !== tickedSec) { tickedSec = secs; Sound.play('tick'); }
       if (left <= 0) lockOptions();
     } else if (g.status === 'lobby' && g.lobbyEndsInMs !== null) {
       var lob = Math.max(0, g.lobbyEndsInMs - (Date.now() - receivedAt));
-      $('status-sub').textContent = g.playerCount + ' in. Starts in about ' + Math.ceil(lob / 1000) + 's, or when it fills.';
+      $('lobby-countdown').textContent = Math.ceil(lob / 1000) + 's';
     }
   }
 
   function lockOptions() {
+    $('options').classList.add('locked');
     var btns = $('options').querySelectorAll('button');
     for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
   }
 
+  function setTag(b, text) {
+    var t = b.querySelector('.tag');
+    if (!text) { if (t) t.remove(); return; }
+    if (!t) { t = document.createElement('span'); t.className = 'tag'; b.appendChild(t); }
+    t.textContent = text;
+  }
+
+  function flash(kind) {
+    var p = $('play');
+    p.classList.remove('flash-good', 'flash-bad');
+    if (reduceMotion) return;
+    void p.offsetWidth; // restart the animation
+    p.classList.add(kind === 'good' ? 'flash-good' : 'flash-bad');
+  }
+
+  function renderLobby(g) {
+    screen('lobby');
+    $('lobby-eyebrow').textContent = g.joined ? "You're in" : 'Lobby is open';
+    // "9.30 USDC": the number big, the token small beside it.
+    var prize = $('lobby-prize');
+    var parts = String(g.prize || 'Free').split(' ');
+    prize.textContent = parts[0];
+    if (parts.length > 1) { var tok = document.createElement('small'); tok.textContent = parts.slice(1).join(' '); prize.appendChild(tok); }
+    $('lobby-prize-lbl').textContent = g.prize ? 'up for grabs' : 'test game, no prize';
+    setSponsor('lobby-sponsor', g.sponsor);
+    $('lobby-players').textContent = String(g.playerCount);
+    $('lobby-note').textContent = g.joined
+      ? 'Sit tight. Starts on the clock, or sooner if it fills.'
+      : (g.maxPlayers ? g.playerCount + ' of ' + g.maxPlayers + ' seats taken.' : 'Starts on the clock, or sooner if it fills.');
+  }
+
+  function setSponsor(id, sponsor) {
+    var el = $(id);
+    el.innerHTML = '';
+    if (!sponsor) return;
+    el.appendChild(document.createTextNode('Sponsored by '));
+    var b = document.createElement('b');
+    b.textContent = sponsor;
+    el.appendChild(b);
+  }
+
+  function renderResults(g) {
+    var r = g.result;
+    if (!r || !r.ready) return status('Game over', 'Counting it up. One sec.');
+    screen('results');
+    var mine = r.mine;
+    var title = $('res-title');
+    var sub = $('res-sub');
+    title.classList.toggle('win', !!(mine && mine.won));
+    $('res-eyebrow').textContent = 'Game #' + g.id + ' is over';
+    if (mine && mine.won) {
+      title.textContent = 'You won ' + mine.amount;
+      sub.textContent = mine.score + ' right. The admin sends it from the vault. Go gloat.';
+    } else if (!r.winners.length) {
+      title.textContent = g.prize ? 'No winner' : 'Pipes work';
+      sub.textContent = g.prize ? 'Nobody got one right. Brutal. Details are in the group.' : 'Test game. No prize.';
+    } else if (mine) {
+      title.textContent = 'Not this time';
+      sub.textContent = mine.score + ' right, #' + mine.rank + ' overall. Respectable. Run it back next lobby.';
+    } else {
+      title.textContent = 'Game over';
+      sub.textContent = 'Join the next lobby and get your name up here.';
+    }
+    var list = $('res-winners');
+    list.innerHTML = '';
+    r.winners.forEach(function (w, i) {
+      var li = document.createElement('li');
+      if (state.me && state.me.username && w.username === '@' + state.me.username) li.className = 'me';
+      var n = document.createElement('span'); n.className = 'rank'; n.textContent = String(i + 1);
+      var who = document.createElement('span'); who.className = 'who'; who.textContent = w.username;
+      var amt = document.createElement('span'); amt.className = 'amt'; amt.textContent = w.amount;
+      li.appendChild(n); li.appendChild(who); li.appendChild(amt);
+      list.appendChild(li);
+    });
+    setSponsor('res-sponsor', g.sponsor);
+    if (g.sponsor) $('res-sponsor').appendChild(document.createTextNode('. Say thanks.'));
+    if (mine && mine.won && celebrated !== String(g.id)) {
+      celebrated = String(g.id);
+      haptic('success');
+      Sound.play('win');
+      confetti();
+    }
+  }
+
+  function confetti() {
+    if (reduceMotion) return;
+    var box = $('confetti');
+    box.innerHTML = '';
+    var colors = ['#ffc53d', '#22c55e', '#f5f5f7', '#ff8a3d', '#a78bfa'];
+    for (var i = 0; i < 70; i++) {
+      var p = document.createElement('i');
+      p.style.left = (Math.random() * 100).toFixed(1) + '%';
+      p.style.background = colors[i % colors.length];
+      p.style.setProperty('--delay', (Math.random() * 0.6).toFixed(2) + 's');
+      p.style.setProperty('--d', (2.2 + Math.random() * 1.6).toFixed(2) + 's');
+      p.style.setProperty('--dx', ((Math.random() - 0.5) * 160).toFixed(0) + 'px');
+      p.style.setProperty('--r', ((Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540)).toFixed(0) + 'deg');
+      if (i % 3 === 0) { p.style.width = '10px'; p.style.height = '10px'; p.style.borderRadius = '50%'; }
+      box.appendChild(p);
+    }
+    setTimeout(function () { box.innerHTML = ''; }, 4500);
+  }
+
   function render() {
     var s = state || {};
-    if (s.brand) { $('brand-name').textContent = s.brand; document.title = s.brand; }
+    paintBrand(s.brand);
     if (s.secondsPerQuestion) $('howto-secs').textContent = String(s.secondsPerQuestion);
     $('free-line').textContent = s.freeLine || '';
     var g = s.game;
     $('my-score').textContent = g ? String(g.myScore) : '0';
-    $('sponsor-line').textContent = g && g.sponsor ? 'Sponsored by ' + g.sponsor + '. Say thanks.' : '';
+    // Lobby and results carry their own sponsor credit; the footer covers the rest.
+    var ownCredit = g && (g.status === 'lobby' || g.status === 'finished');
+    $('sponsor-line').textContent = g && g.sponsor && !ownCredit ? 'Sponsored by ' + g.sponsor + '. Say thanks.' : '';
     show('join', !!(g && g.canJoin));
     if (s.me && !s.me.username) return status('Username needed', 'Set a Telegram username in Settings, then reopen.');
     if (!g) {
@@ -120,24 +285,26 @@
       return status('Nothing live right now', 'Sponsor one with /sponsor in the group, or wait for the next lobby.');
     }
     $('round-title').textContent = 'Game #' + g.id + (g.prize ? ' · ' + g.prize : '');
-    if (g.status === 'lobby') {
-      return status(g.joined ? "You're in" : 'Lobby is open', g.playerCount + ' in. Starts soon.');
-    }
+    if (g.status === 'lobby') { renderLobby(g); tick(); return; }
+    if (g.status === 'finished') return renderResults(g);
     if (g.status !== 'running') return status('Game over', 'Results are in the group. Go gloat or cope.');
     if (!g.joined) return status('Watching game #' + g.id, 'Only players who joined the lobby can answer. Catch the next one.');
     if (!g.alive) return status("You're out", 'Spectate with dignity. Results land in the group.');
     if (!g.question) return status('Get ready', 'First question is coming.');
-    show('status', false);
-    show('play', true);
+    screen('play');
     // A question is live: get the explainer out of the way (it comes back next visit until dismissed).
     if (autoHowto) show('howto', false);
-    $('q-count').textContent = 'Q' + (g.qIndex + 1) + '/' + g.total;
+    var qc = $('q-count');
+    qc.textContent = 'Q' + (g.qIndex + 1);
+    var tot = document.createElement('small'); tot.textContent = '/' + g.total; qc.appendChild(tot);
     var key = g.id + ':' + g.qIndex;
     if (key !== renderedKey) {
       renderedKey = key;
+      tickedSec = 0;
       $('question').textContent = g.question.q;
       var box = $('options');
       box.innerHTML = '';
+      box.classList.remove('locked');
       g.question.options.forEach(function (text, i) {
         var b = document.createElement('button');
         b.className = 'opt';
@@ -146,32 +313,59 @@
         var l = document.createElement('span'); l.className = 'letter'; l.textContent = LETTERS[i];
         var t = document.createElement('span'); t.className = 'label'; t.textContent = text;
         b.appendChild(l); b.appendChild(t);
-        b.addEventListener('click', function () { answer(g.id, g.qIndex, i); });
+        b.addEventListener('click', function () { answer(g.id, g.qIndex, i, b); });
         box.appendChild(b);
       });
       $('feedback').textContent = '';
+      $('feedback').className = 'feedback';
     }
+    var reveal = g.phase === 'reveal';
     var btns = $('options').querySelectorAll('button');
+    var mineBtn = null;
+    var rightBtn = null;
     for (var i = 0; i < btns.length; i++) {
       var b = btns[i];
       var idx = Number(b.dataset.i);
-      b.classList.toggle('picked', g.myAnswer === idx);
-      b.classList.toggle('correct', !!g.reveal && g.reveal.answer === idx);
-      b.classList.toggle('wrong', !!g.reveal && g.myAnswer === idx && g.reveal.answer !== idx);
+      var picked = g.myAnswer === idx;
+      var right = !!g.reveal && g.reveal.answer === idx;
+      b.classList.toggle('picked', picked && !reveal);
+      b.classList.toggle('correct', right);
+      b.classList.toggle('wrong', !!g.reveal && picked && !right);
       b.disabled = g.phase !== 'question' || g.myAnswer !== null || sending;
+      setTag(b, reveal ? (right ? (picked ? 'You got it' : 'Answer') : (picked ? 'Your pick' : '')) : (picked ? 'Locked in' : ''));
+      if (picked) mineBtn = b;
+      if (right) rightBtn = b;
     }
-    if (g.phase === 'reveal') {
+    $('options').classList.toggle('locked', g.myAnswer !== null || g.phase !== 'question');
+    if (reveal) {
       $('timer').textContent = '0';
-      $('bar-fill').style.width = '0%';
-      $('feedback').textContent = g.myAnswer === null ? 'Too slow. It happens.' : (g.reveal && g.reveal.answer === g.myAnswer ? 'Correct. Big brain.' : 'Wrong. Shake it off.');
+      paintRing(0, 0);
+      var verdict = g.myAnswer === null ? 'slow' : (g.reveal && g.reveal.answer === g.myAnswer ? 'good' : 'bad');
+      var fb = $('feedback');
+      fb.textContent = verdict === 'slow' ? 'Too slow. It happens.' : (verdict === 'good' ? 'Correct. Big brain.' : 'Wrong. Shake it off.');
+      fb.className = 'feedback' + (verdict === 'good' ? ' good' : verdict === 'bad' ? ' bad' : '');
+      if (revealedKey !== key) {
+        revealedKey = key;
+        if (verdict === 'good') {
+          if (rightBtn && !reduceMotion) rightBtn.classList.add('pop');
+          flash('good');
+          Sound.play('correct');
+        } else if (verdict === 'bad') {
+          if (mineBtn && !reduceMotion) mineBtn.classList.add('shake');
+          flash('bad');
+          Sound.play('wrong');
+        }
+      }
     }
     tick();
   }
 
-  function answer(gameId, q, option) {
+  function answer(gameId, q, option, btn) {
     if (sending) return;
     sending = true;
     haptic('tap');
+    // First tap counts: lock everything and show the pick right away.
+    if (btn) { btn.classList.add('picked'); setTag(btn, 'Locked in'); }
     lockOptions();
     call('answer', { gameId: gameId, q: q, option: option }, function (err, r) {
       sending = false;
@@ -188,10 +382,10 @@
     sending = true;
     call('join', { gameId: g.id }, function (err, r) {
       sending = false;
-      if (err) { $('status-sub').textContent = err.message || 'Could not join.'; return poll(); }
+      if (err) { $('lobby-note').textContent = err.message || 'Could not join.'; return poll(); }
       haptic(r.ok ? 'success' : 'error');
       if (r.state) apply(r.state);
-      if (!r.ok) $('status-sub').textContent = r.message;
+      if (!r.ok) $('lobby-note').textContent = r.message;
     });
   });
 
@@ -203,6 +397,6 @@
   var autoHowto = !howtoSeen();
   if (autoHowto) show('howto', true);
 
-  setInterval(tick, 200);
+  setInterval(tick, 100);
   poll();
 })();

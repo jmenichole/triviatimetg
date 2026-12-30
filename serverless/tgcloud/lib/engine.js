@@ -24,6 +24,8 @@ const HTML = { parse_mode: 'HTML', link_preview_options: { is_disabled: true } }
 export const STALL_MS = 90_000;
 /** Seconds between the start post and question 1 (Mini App mode gives people time to open the app). */
 export const LEAD_SECONDS = { chat: 3, miniapp: 15 };
+/** How long the Mini App keeps showing a finished game's results when nothing else is live. */
+export const RESULTS_SHOW_MS = 10 * 60_000;
 
 export async function settings(deps) {
   return mergeSettings(await deps.store.getSettings());
@@ -480,12 +482,14 @@ export async function finishGame(deps, gameId, { playedCount, finalists }) {
   const g = await deps.store.getGame(gameId);
   if (!g || g.status !== 'running') return false;
   if (!(await deps.store.updateGame(g.id, { status: 'finished', phase: 'done', playedCount }, { status: 'running' }))) return false;
+  await deps.store.setLastFinished({ gameId: g.id, at: deps.now() });
   const players = await deps.store.listPlayers(g.id);
   const answers = await deps.store.listAnswers(g.id);
   const standings = computeStandings(players, answers, playedCount, s.questionMs);
   const fin = { ...g, playedCount };
 
   if (g.kind === 'test') {
+    await deps.store.updateGame(g.id, { result: { standings: standings.slice(0, 20), awards: [] } }, {});
     await send(deps, g.chatId, `${T.resultText(fin, s, standings, [], 'Test game. No prize. Pipes work.')}`);
     return startNextQueued(deps);
   }
@@ -730,6 +734,11 @@ export async function playerView(deps, user, gameIdHint) {
     const active = await deps.store.findGames({ status: ACTIVE });
     g = active.sort((a, b) => b.id - a.id)[0] ?? g;
   }
+  if (!g) {
+    // Nothing live: show the last game's results for a few minutes so winners get their moment.
+    const last = await deps.store.getLastFinished();
+    if (last && deps.now() - Number(last.at) < RESULTS_SHOW_MS) g = await deps.store.getGame(last.gameId);
+  }
   const base = { brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, secondsPerQuestion: T.secs(s), me: { id: user?.id ?? null, username: user?.username ?? null } };
   if (!g) return { ...base, game: null };
   const player = user ? await deps.store.getPlayer(g.id, user.id) : null;
@@ -758,7 +767,26 @@ export async function playerView(deps, user, gameIdHint) {
     const cur = mine.find((a) => a.qIndex === g.currentQ);
     view.myAnswer = cur ? cur.option : null;
   }
+  if (g.status === 'finished') view.result = resultView(g, s, user);
   return { ...base, game: view };
+}
+
+/** Finished game, as the Mini App shows it: winners with amounts and this player's line. No standings of others. */
+function resultView(g, s, user) {
+  const r = g.result ?? null;
+  if (!r) return { ready: false, winners: [], mine: null };
+  const winners = (r.awards ?? []).map((a) => ({
+    username: a.username ? `@${a.username}` : 'Anon',
+    amount: `${formatAmount(a.amountMicro)} ${s.token}`,
+  }));
+  const myAward = user ? (r.awards ?? []).find((a) => Number(a.userId) === Number(user.id)) : null;
+  const rank = user ? (r.standings ?? []).findIndex((x) => Number(x.userId) === Number(user.id)) : -1;
+  const row = rank >= 0 ? r.standings[rank] : null;
+  return {
+    ready: true,
+    winners,
+    mine: row ? { won: !!myAward, amount: myAward ? `${formatAmount(myAward.amountMicro)} ${s.token}` : null, rank: rank + 1, score: row.score } : null,
+  };
 }
 
 export { cutFor, formatAmount };

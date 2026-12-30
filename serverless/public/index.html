@@ -1,26 +1,39 @@
 <!-- Copyright (c) 2026 Jamie Vargas. All rights reserved. -->
-<!-- The product name is not written here: app.js fills it in from the state endpoint (lib/brand.js). -->
+<!-- The product name is not written here: app.js fills the wordmark from the state endpoint (lib/brand.js). -->
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0b12" />
     <title>Trivia</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <div class="stage-glow" aria-hidden="true"></div>
     <main id="app">
       <header class="brand">
-        <img src="/logo.jpg" alt="" class="logo" width="44" height="44" />
-        <div class="brand-text">
-          <div class="brand-name" id="brand-name"></div>
-          <div id="round-title" class="muted">Trivia</div>
+        <div class="wordmark-wrap">
+          <div class="wordmark" id="brand-name" aria-label=""></div>
+          <div id="round-title" class="round-title">Trivia</div>
         </div>
+        <button id="sound-btn" class="icon-btn" type="button" aria-pressed="false" aria-label="Sounds off">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+            <g class="snd-on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M16 9.5a3.5 3.5 0 0 1 0 5" />
+              <path d="M18.5 7a7 7 0 0 1 0 10" />
+            </g>
+            <g class="snd-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M16 9l5 6M21 9l-5 6" />
+            </g>
+          </svg>
+        </button>
         <div class="score" aria-live="polite">
-          <div class="score-num" id="my-score">0</div>
-          <div class="muted small">score</div>
+          <div class="score-num display" id="my-score">0</div>
+          <div class="score-lbl">score</div>
         </div>
       </header>
 
@@ -39,26 +52,54 @@
         <div id="status-sub" class="muted"></div>
       </section>
 
-      <section id="play" class="hidden">
-        <div class="meta">
-          <span id="q-count" class="pill">Q1/10</span>
-          <span id="timer" class="timer" aria-live="off">10</span>
+      <section id="lobby" class="hidden center lobby" aria-live="polite">
+        <div class="eyebrow" id="lobby-eyebrow">Lobby is open</div>
+        <div class="prize display" id="lobby-prize"></div>
+        <div class="prize-lbl" id="lobby-prize-lbl">up for grabs</div>
+        <div class="sponsor-credit" id="lobby-sponsor"></div>
+        <div class="lobby-stats">
+          <div class="stat"><div class="stat-num display" id="lobby-players">0</div><div class="stat-lbl">players in</div></div>
+          <div class="stat"><div class="stat-num display" id="lobby-countdown">--</div><div class="stat-lbl">starts in</div></div>
         </div>
-        <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
-        <h1 id="question" class="question"></h1>
-        <div id="options" class="options" role="group" aria-label="Answers"></div>
-        <div id="feedback" class="feedback muted" aria-live="polite"></div>
+        <div class="lobby-note muted small" id="lobby-note"></div>
       </section>
 
       <section id="join" class="hidden center">
-        <button id="join-btn" class="primary">Join free</button>
+        <button id="join-btn" class="primary big" type="button">Join free</button>
         <div class="muted small" id="free-line"></div>
+      </section>
+
+      <section id="play" class="hidden">
+        <div class="meta">
+          <span id="q-count" class="qnum display">Q1<small>/10</small></span>
+          <div class="ring-wrap" id="ring-wrap">
+            <svg class="ring" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <circle class="ring-track" cx="32" cy="32" r="28" />
+              <circle class="ring-fill" id="ring-fill" cx="32" cy="32" r="28" />
+            </svg>
+            <span id="timer" class="timer display" aria-live="off">10</span>
+          </div>
+        </div>
+        <h1 id="question" class="question"></h1>
+        <div id="options" class="options" role="group" aria-label="Answers"></div>
+        <div id="feedback" class="feedback" aria-live="polite"></div>
+      </section>
+
+      <section id="results" class="hidden center results" aria-live="polite">
+        <div class="eyebrow" id="res-eyebrow">Game over</div>
+        <div class="res-title display" id="res-title"></div>
+        <div class="res-sub" id="res-sub"></div>
+        <ol class="winners" id="res-winners"></ol>
+        <div class="sponsor-credit" id="res-sponsor"></div>
+        <div class="muted small" id="res-foot">Full results are in the group.</div>
       </section>
 
       <footer class="muted small center foot" id="sponsor-line"></footer>
       <footer class="muted small center">Most right wins. Fastest breaks ties. Skill, not luck.</footer>
       <footer class="small center foot-link"><button id="howto-open" class="link" type="button">How it works</button></footer>
     </main>
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+    <script src="/sound.js"></script>
     <script src="/app.js"></script>
   </body>
 </html>

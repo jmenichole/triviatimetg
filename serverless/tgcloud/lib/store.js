@@ -39,6 +39,13 @@ export const store = {
   async setWelcome(ref) {
     await kv.set('welcome', ref);
   },
+  /** The last finished game, so the Mini App can show its results for a few minutes: { gameId, at }. */
+  async getLastFinished() {
+    return await kv.get('last_finished');
+  },
+  async setLastFinished(ref) {
+    await kv.set('last_finished', ref);
+  },
 
   // ---- users and entry balances
   async upsertUser({ id, username, name }) {
