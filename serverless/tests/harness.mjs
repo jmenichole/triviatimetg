@@ -3,7 +3,7 @@
 // that records calls, a manual task queue, and a clock we move by hand.
 
 export function memStore(clock) {
-  const st = { settings: {}, group: null, users: new Map(), tips: new Set(), games: new Map(), players: [], answers: [], payouts: [], ids: { game: 0, player: 0, payout: 0 } };
+  const st = { settings: {}, group: null, welcome: null, users: new Map(), tips: new Set(), games: new Map(), players: [], answers: [], payouts: [], ids: { game: 0, player: 0, payout: 0 } };
   const clone = (x) => (x === null || x === undefined ? x : JSON.parse(JSON.stringify(x)));
   return {
     _st: st,
@@ -11,6 +11,8 @@ export function memStore(clock) {
     async saveSettings(p) { st.settings = { ...st.settings, ...p }; return clone(st.settings); },
     async getGroup() { return st.group; },
     async setGroup(id) { st.group = id; },
+    async getWelcome() { return clone(st.welcome); },
+    async setWelcome(ref) { st.welcome = clone(ref); },
     async upsertUser({ id, username, name }) {
       const u = st.users.get(id) ?? { id, balanceMicro: 0 };
       st.users.set(id, { ...u, username, name, updatedAt: clock.now() });
@@ -81,7 +83,7 @@ export function memStore(clock) {
   };
 }
 
-export function fakeApi({ admins = [] } = {}) {
+export function fakeApi({ admins = [], noDm = [], groupUsername = null } = {}) {
   const calls = [];
   let msgId = 100;
   const handler = {
@@ -90,6 +92,13 @@ export function fakeApi({ admins = [] } = {}) {
       if (method === 'sent') return (chatId) => calls.filter((c) => c.method === 'sendMessage' && (chatId === undefined || c.params.chat_id === chatId)).map((c) => c.params.text);
       return async (params) => {
         calls.push({ method, params });
+        if (method === 'sendMessage' && noDm.includes(params.chat_id)) {
+          const e = new Error('Forbidden: bot can\'t initiate conversation with a user');
+          e.code = 403;
+          e.description = e.message;
+          throw e;
+        }
+        if (method === 'getChat') return { id: params.chat_id, type: 'supergroup', username: groupUsername ?? undefined };
         if (method === 'sendMessage') return { message_id: ++msgId, chat: { id: params.chat_id } };
         if (method === 'getChatMember') return { status: admins.includes(params.user_id) ? 'administrator' : 'member' };
         if (method === 'getChatAdministrators') return admins.map((id) => ({ status: 'administrator', user: { id, is_bot: false } }));

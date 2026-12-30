@@ -70,3 +70,9 @@ body {
 .foot { margin-top: 22px; }
 .scores { margin-top: 16px; line-height: 1.6; }
 .opt.entry .letter { background: var(--accent); color: var(--accent-text); }
+
+.howto { padding: 18px 16px 12px; }
+.steps { margin: 8px 0 12px; padding-left: 22px; line-height: 1.5; }
+.steps li { margin-bottom: 8px; }
+.foot-link { margin-top: 10px; }
+.link { background: none; border: 0; padding: 6px; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }

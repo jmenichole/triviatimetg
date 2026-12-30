@@ -35,17 +35,25 @@ You need Node 18+.
    npx tgcloud migrate    # all changes are "safe" (new tables), confirm once
    ```
 6. **Set the Mini App URL.** @BotFather → your bot → Bot Settings → Configure Mini App → Enable → send the `https://app<id>.tgcloud.ai/` address from step 4. (Named app instead: `/newapp`, same URL, then `/set miniapp SHORTNAME` in the group.)
-7. **Add the bot to the game group as admin** (you, `@jmenichole`, must be the one adding it). It adopts the group and posts "Tilt Games is set up here". Already in the group? Send `/setup` there.
+7. **Add the bot to the game group as admin** (you, `@jmenichole`, must be the one adding it). It adopts the group and posts + pins the how-to-play welcome. Already in the group? Send `/setup` there (also refreshes the command menus), or `/welcome` to just re-post the pin.
 8. **Configure in the group** (admins):
    ```
    /set vault YOUR_VAULT_USERNAME
    /set vaultname Skaccii          # the name Cwallet shows for the vault in "tip details", if different
    /set mode miniapp               # after step 6; default is chat mode (questions posted in the group)
-   /settings                       # check everything
+   /settings                       # button menu: cut, sponsor min, min players, seconds, mode, new-account check, welcome, test round, cancel
+/adminhelp                      # every admin command in one message
    ```
 9. **Smoke test:** `/testround` (free, no prize, 1 player is enough), then a real `/sponsor 10`.
 
 Check health any time: `npx tgcloud status`, `npx tgcloud tasks` (queue + the `sweep` schedule), `npx tgcloud webhook`.
+
+## Player flow (what people see)
+- **Pinned welcome** (`/welcome`, also posted on setup): 3 lines of how-to-play and buttons **Play** (Mini App, `t.me/<bot>?startapp=home`), **Rules** and **Sponsor** (both open the DM via `t.me/<bot>?start=rules|sponsor`, so the group stays quiet). Re-posting unpins and deletes the old one.
+- **Mini App** shows a 3-step "How it works" on the first visit (stored in localStorage); the footer link reopens it. It hides itself if a question is live.
+- **Sponsor, guided:** `/sponsor` anywhere moves to DM. Step 1: amount buttons (or `/sponsor 37`), then settings buttons with the prize after cut. Step 2: the exact `/tip AMOUNT USDC @vault` line to send in the group (with an Open the group button when Telegram gives a link). Step 3: forward Cwallet's "tip details" to the bot in DM. The bot replies "Done. Game #N is funded." Can't DM the user yet? The group gets a Start button that carries the amount (`start=sponsor_<micro>`).
+- **Entries, guided:** `/entry` shows the same 3 steps for a paid-round entry.
+- **Failures say what to do:** a forward not from the wallet bot, a pasted copy, or a tip that isn't one USDC tip to the vault each get a plain fix plus "an admin can /credit or /fund". DM only; the group never hears it.
 
 ## How it plays
 
@@ -70,10 +78,10 @@ Check health any time: `npx tgcloud status`, `npx tgcloud tasks` (queue + the `s
 The bot never sends money. It posts `/tip` lines; an admin sends them from the vault and marks them paid.
 
 ## Commands
-Players: `/play` `/sponsor AMOUNT` `/rules` `/balance` (`/pot` hidden).
-Admins: `/startround` `/testround` `/cancelgame ID` `/fund ID` (backup when a sponsor's confirmation can't be read; check the vault first) `/credit @user AMOUNT` (entry backup) `/pending` `/markpaid ID` or `/markpaid gGAME` `/settings` `/set KEY VALUE` `/setup` `/chatid`.
+Players: `/play` `/sponsor [AMOUNT]` `/entry` `/rules` `/balance` (`/pot` hidden).
+Admins: `/settings` (buttons) `/adminhelp` `/welcome` `/startround` `/testround` `/cancelgame ID` `/fund ID` (backup when a sponsor's confirmation can't be read; check the vault first) `/credit @user AMOUNT` (entry backup) `/pending` `/markpaid ID` or `/markpaid gGAME` `/settings` `/set KEY VALUE` `/setup` `/chatid`.
 
-`/set` keys: `vault`, `vaultname`, `vaultnames` (clear), `cut` (percent), `price`, `minpot`, `sponsormin`, `floor`, `lobby` (seconds), `minplayers`, `newcutoff`, `mode` (`chat`|`miniapp`), `miniapp` (short name or `none`), `paidtopic`, `paidq`, `admin ID`, `unadmin ID`, `walletbot`.
+`/set` keys: `vault`, `vaultname`, `vaultnames` (clear), `cut` (percent), `price`, `minpot`, `sponsormin`, `floor`, `lobby` (seconds), `minplayers`, `seconds` (per question, 5-60), `newcutoff`, `mode` (`chat`|`miniapp`), `miniapp` (short name or `none`), `paidtopic`, `paidq`, `admin ID`, `unadmin ID`, `walletbot`.
 
 ## Cwallet confirmation format
 Real message from Cwallet:
@@ -93,6 +101,7 @@ tgcloud/
   tasks/               lobbyClose, openQuestion, closeQuestion (per-question timers), sweep (cron safety net)
   lib/
     brand.js           BRAND_NAME
+    adminMenu.js       /settings buttons (uses the same applySetting as /set)
     engine.js          game flow; takes deps, no sdk import, fully tested
     commands.js        text commands
     store.js, deps.js  the only modules that touch the sdk
@@ -104,11 +113,10 @@ tests/                 node:test, no npm deps: npm test
 
 ## Tests
 ```bash
-npm test     # node --test, 44 tests: scoring, splits + floor, ties, cut math, parser (exact Cwallet string), full engine runs on an in-memory store, copy and module rules
+npm test     # node --test, 55 tests: scoring, splits + floor, ties, cut math, parser (exact Cwallet string), full engine runs on an in-memory store, copy and module rules
 ```
 
 ## Not ported yet
 - **Degens Against Decency.** Left for a follow-up; it's its own game loop (hands, judge, timers) and would double this PR.
 - The old pooled Open Tab (`#opentab` tips piling into one pool) is replaced by per-sponsor games above.
-- `/settings` is a text list + `/set` instead of the old button menu.
-- No pinned how-to-play welcome; lobbies are pinned instead.
+- Lobbies are still pinned too and are not auto-unpinned after a game.

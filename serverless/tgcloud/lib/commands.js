@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Text commands. Pure routing over the engine, so tests can drive it with a fake deps.
 
+import { mainKeyboard, mainText } from './adminMenu.js';
 import { BRAND_NAME } from './brand.js';
 import * as E from './engine.js';
 import { bpsToPercent, formatAmount, parseAmount, percentToBps } from './money.js';
@@ -19,18 +20,41 @@ export function parseCommand(text, botUsername) {
 export const PLAYER_COMMANDS = [
   { command: 'play', description: 'Open the game' },
   { command: 'sponsor', description: 'Sponsor a free game (from 10 USDC)' },
+  { command: 'entry', description: 'How to get a paid round entry' },
   { command: 'rules', description: 'How it works' },
   { command: 'balance', description: 'Your entry balance' },
 ];
 export const ADMIN_COMMANDS = [
   ...PLAYER_COMMANDS,
+  { command: 'settings', description: 'Settings (buttons)' },
+  { command: 'adminhelp', description: 'Admin cheat sheet' },
+  { command: 'welcome', description: 'Post and pin the how-to-play post' },
+  { command: 'testround', description: 'Free test game' },
   { command: 'startround', description: 'Start a paid round' },
   { command: 'pending', description: 'Unpaid payout lines' },
   { command: 'markpaid', description: 'Mark a payout paid' },
-  { command: 'settings', description: 'Settings' },
 ];
 
-const ADMIN_ONLY = new Set(['startround', 'testround', 'cancelgame', 'fund', 'credit', 'pending', 'markpaid', 'settings', 'set', 'chatid']);
+const ADMIN_ONLY = new Set(['startround', 'testround', 'cancelgame', 'fund', 'credit', 'pending', 'markpaid', 'settings', 'set', 'chatid', 'welcome', 'adminhelp']);
+
+/** Command menus: players everywhere, the admin list for the game group's admins. */
+export async function registerCommands(deps, chatId) {
+  await deps.api.setMyCommands({ commands: PLAYER_COMMANDS }).catch(() => undefined);
+  if (chatId) await deps.api.setMyCommands({ commands: ADMIN_COMMANDS, scope: { type: 'chat_administrators', chat_id: chatId } }).catch(() => undefined);
+}
+
+/** Group /sponsor: run the setup in DM. If I can't DM them yet, hand them a button that opens it. */
+async function sponsorFromGroup(deps, msg, amount) {
+  const from = msg.from;
+  const sent = amount ? await E.startSponsorDraft(deps, from, from.id, amount) : await E.askSponsorAmount(deps, from.id);
+  const dm = await E.botLink(deps, '');
+  if (sent) {
+    await reply(deps, msg, 'Sponsor setup is in your DM. Finish it there.', dm ? { reply_markup: { inline_keyboard: [[{ text: 'Open DM', url: dm }]] } } : {});
+    return;
+  }
+  const link = await E.botLink(deps, amount ? `sponsor_${amount}` : 'sponsor');
+  await reply(deps, msg, "I can't DM you until you start me. Tap below, hit Start, and we go.", link ? { reply_markup: { inline_keyboard: [[{ text: 'Sponsor in DM', url: link }]] } } : {});
+}
 
 function isGroup(chat) {
   return chat?.type === 'group' || chat?.type === 'supergroup';
@@ -99,6 +123,11 @@ export async function applySetting(deps, key, value, rest) {
       if (!Number.isInteger(int) || int < 0) return 'Usage: /set newcutoff 8000000000 (0 turns it off)';
       await save({ newAccountIdCutoff: int });
       return int ? `Accounts with id above ${int} are too new to play.` : 'New-account check is off.';
+    case 'seconds':
+    case 'secs':
+      if (!Number.isInteger(int) || int < 5 || int > 60) return 'Seconds per question: 5-60.';
+      await save({ questionMs: int * 1000 });
+      return `Per question: ${int}s`;
     case 'mode':
       if (value !== 'chat' && value !== 'miniapp') return 'Mode is chat or miniapp.';
       await save({ mode: value });
@@ -128,7 +157,7 @@ export async function applySetting(deps, key, value, rest) {
       await save({ walletBot: value.replace(/^@/, '').toLowerCase() });
       return `Wallet bot: @${T.esc(value.replace(/^@/, ''))}`;
     default:
-      return 'Keys: vault, vaultname, vaultnames, cut, price, minpot, sponsormin, floor, lobby, minplayers, newcutoff, mode, miniapp, paidtopic, paidq, admin, unadmin, walletbot';
+      return 'Keys: vault, vaultname, vaultnames, cut, price, minpot, sponsormin, floor, lobby, minplayers, seconds, newcutoff, mode, miniapp, paidtopic, paidq, admin, unadmin, walletbot';
   }
 }
 
@@ -167,12 +196,36 @@ export async function handleCommand(deps, msg) {
 
   switch (c.cmd) {
     case 'start': {
-      if (c.args[0]?.startsWith('g')) {
-        const r = await E.joinGame(deps, Number(c.args[0].slice(1)), from);
+      const p = c.args[0] ?? '';
+      let m;
+      if (/^g\d+$/.test(p)) {
+        const r = await E.joinGame(deps, Number(p.slice(1)), from);
         await reply(deps, msg, r.text);
         return true;
       }
-      await reply(deps, msg, T.welcomeText(s));
+      if (p === 'rules') {
+        await reply(deps, msg, T.rulesText(s));
+        return true;
+      }
+      if (p === 'entry') {
+        await reply(deps, msg, T.entryText(s));
+        return true;
+      }
+      if ((m = /^sponsor(?:_(\d+))?$/.exec(p))) {
+        if (m[1]) await E.startSponsorDraft(deps, from, msg.chat.id, Number(m[1]));
+        else await E.askSponsorAmount(deps, msg.chat.id);
+        return true;
+      }
+      await reply(deps, msg, T.welcomeText(s), { reply_markup: await E.welcomeKeyboard(deps, s) });
+      return true;
+    }
+    case 'entry': {
+      const extra = {};
+      if (inGroup) {
+        const dm = await E.botLink(deps, 'entry');
+        if (dm) extra.reply_markup = { inline_keyboard: [[{ text: 'Open DM', url: dm }]] };
+      }
+      await reply(deps, msg, T.entryText(s), extra);
       return true;
     }
     case 'help':
@@ -190,7 +243,13 @@ export async function handleCommand(deps, msg) {
     }
     case 'sponsor': {
       const amount = c.args[0] ? parseAmount(c.args[0]) : null;
-      await E.startSponsorDraft(deps, from, msg.chat.id, amount);
+      if (c.args[0] && (amount === null || amount < s.sponsorMinMicro)) {
+        await reply(deps, msg, amount === null ? `That's not a number. Try <code>/sponsor ${formatAmount(s.sponsorMinMicro)}</code>.` : `Minimum is ${T.money(s.sponsorMinMicro, s.token)}. Dream bigger.`);
+        return true;
+      }
+      if (inGroup) await sponsorFromGroup(deps, msg, amount);
+      else if (amount) await E.startSponsorDraft(deps, from, msg.chat.id, amount);
+      else await E.askSponsorAmount(deps, msg.chat.id);
       return true;
     }
     case 'balance': {
@@ -215,7 +274,9 @@ export async function handleCommand(deps, msg) {
         return true;
       }
       await deps.store.setGroup(msg.chat.id);
-      await reply(deps, msg, `${BRAND_NAME} is set up here. /rules for how it works.`);
+      await registerCommands(deps, msg.chat.id);
+      const w = await E.postWelcome(deps);
+      if (!w.ok || !w.pinned) await reply(deps, msg, `${BRAND_NAME} is set up here. ${w.text}`);
       return true;
     }
     case 'chatid':
@@ -279,8 +340,17 @@ export async function handleCommand(deps, msg) {
       return true;
     }
     case 'settings':
-      await reply(deps, msg, settingsText(s, group));
+      await reply(deps, msg, mainText(s, group), { reply_markup: mainKeyboard(s) });
       return true;
+    case 'adminhelp':
+      await reply(deps, msg, T.adminHelpText());
+      return true;
+    case 'welcome': {
+      const w = await E.postWelcome(deps);
+      // In the group the pinned post speaks for itself; only say something when it went wrong.
+      if (!inGroup || !w.ok || !w.pinned) await reply(deps, msg, w.text);
+      return true;
+    }
     case 'set': {
       const [key, value] = c.args;
       const rest = c.rest.slice((key ?? '').length).trim();

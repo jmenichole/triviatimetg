@@ -38,12 +38,52 @@ export function winModeLine(g) {
   return 'Top score. Everyone tied for the top splits it.';
 }
 
+export function secs(s) {
+  return Math.round(s.questionMs / 1000);
+}
+
+/** /start in DM with no payload. */
 export function welcomeText(s) {
   return [
     `<b>${BRAND_NAME}</b>`,
     'Trivia for the chronically online. Most right wins. Fastest breaks ties.',
     `Anyone can sponsor a free game from ${money(s.sponsorMinMicro, s.token)}: /sponsor`,
-    `${FREE_TO_PLAY} Sponsored games only.`,
+    'Paid rounds take an entry: /entry',
+    FREE_TO_PLAY,
+  ].join('\n');
+}
+
+/** The pinned how-to-play post in the game group. Short on purpose. */
+export function welcomePostText(s) {
+  return [
+    `<b>${BRAND_NAME}</b>: trivia for people who should be doing something else.`,
+    '',
+    '<b>How to play</b>',
+    '1. A lobby drops in here. Tap Join.',
+    `2. Answer fast. ${secs(s)}s per question. First tap counts.`,
+    '3. Most right wins. Fastest breaks ties. Winners get paid in USDC.',
+    '',
+    `Got ${money(s.sponsorMinMicro, s.token)}+ and want to be a legend? Tap Sponsor.`,
+    `<b>${FREE_TO_PLAY}</b>`,
+  ].join('\n');
+}
+
+/** /adminhelp: every admin command in one short message. */
+export function adminHelpText() {
+  return [
+    '<b>Admin cheat sheet</b>',
+    '/settings: button menu for the common stuff',
+    '/set KEY VALUE: everything else (/set with no key lists keys)',
+    '/welcome: post and pin the how-to-play post',
+    '/testround: free test game, no prize',
+    '/startround: start a paid round',
+    '/cancelgame ID: cancel a game, refunds get queued',
+    '/fund ID: mark a sponsor game paid (check the vault first)',
+    '/credit @user AMOUNT: add entry credit by hand',
+    '/pending: unpaid payout lines',
+    '/markpaid ID or /markpaid gGAME: mark payouts sent',
+    '/setup: make this the game group',
+    '/chatid: this chat\'s id',
   ].join('\n');
 }
 
@@ -69,7 +109,7 @@ export function rulesText(s) {
     ]),
     '',
     '<b>Paid rounds</b>',
-    `Entry: ${money(s.entryPriceMicro, s.token)}. Paste in the group:`,
+    `Entry: ${money(s.entryPriceMicro, s.token)}. /entry walks you through it. Short version, paste in the group:`,
     `<code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(s.token)} @${vault}</code>`,
     more([
       'Then forward the Cwallet confirmation to me. Bots cannot see other bots, so the forward is your receipt.',
@@ -84,9 +124,20 @@ export function rulesText(s) {
   ].join('\n');
 }
 
+export function sponsorAmountText(s) {
+  return [
+    '<b>Sponsor a game</b>',
+    'Step 1 of 3: how much are you putting up?',
+    `Tap one, or type <code>/sponsor 37</code> (min ${money(s.sponsorMinMicro, s.token)}).`,
+    'Nothing gets charged until you send the tip yourself.',
+  ].join('\n');
+}
+
 export function sponsorSetupText(setup, pv, s, topicLabel) {
   const lines = [
     `<b>Sponsor a game: ${money(setup.amountMicro, s.token)}</b>`,
+    'Step 1 of 3: pick your settings. Tap to change.',
+    '',
     `Mode: <b>${WIN_MODE_LABEL[setup.winMode]}</b>`,
   ];
   if (setup.winMode === 'last') lines.push(`If everyone left misses: <b>${TIE_RULE_LABEL[setup.tieRule]}</b>`);
@@ -97,7 +148,7 @@ export function sponsorSetupText(setup, pv, s, topicLabel) {
     `House cut ${bpsToPercent(s.cutBps)}%: <b>${setup.applyCut ? 'on' : 'off'}</b>`,
     '',
     `<b>Prize after cut: ${money(pv.prizeMicro, s.token)}</b>${pv.cutMicro ? ` (cut ${money(pv.cutMicro, s.token)})` : ''}`,
-    'Tap Fund it when it looks right.',
+    'Looks right? Tap Fund it. Nothing moves until you tip.',
   );
   return lines.join('\n');
 }
@@ -105,12 +156,59 @@ export function sponsorSetupText(setup, pv, s, topicLabel) {
 export function fundText(g, s) {
   const vault = esc(s.vaultUsername || 'VAULT');
   return [
-    `<b>Game #${g.id} is set. Now fund it.</b>`,
-    'Paste this in the group:',
+    `<b>Game #${g.id} is locked. Prize after cut: ${money(g.prizeMicro, s.token)}.</b>`,
+    '',
+    '<b>Step 2 of 3: pay.</b> Copy this, send it in the game group:',
     `<code>/tip ${formatAmount(g.amountMicro)} ${esc(s.token)} @${vault}</code>`,
-    'Then forward the Cwallet confirmation to me. That is how I know it landed.',
-    `Prize after cut: ${money(g.prizeMicro, s.token)}.`,
-    'Lobby opens the second the money does.',
+    '',
+    '<b>Step 3 of 3: prove it.</b> Cwallet replies with "tip details".',
+    'Forward that message to me, right here in this DM.',
+    'Forward it. No copy-paste, no screenshots. Those can be faked.',
+    '',
+    'The lobby opens the second I see it.',
+    `Stuck? An admin can check the vault and /fund ${g.id}.`,
+  ].join('\n');
+}
+
+/** Paid-round entry steps (/entry, /start entry). */
+export function entryText(s) {
+  const vault = esc(s.vaultUsername || 'VAULT');
+  return [
+    `<b>Paid round entry: ${money(s.entryPriceMicro, s.token)}</b>`,
+    '',
+    '<b>Step 1.</b> Copy this, send it in the game group:',
+    `<code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(s.token)} @${vault}</code>`,
+    '<b>Step 2.</b> Forward Cwallet\'s "tip details" reply to me in DM.',
+    '<b>Step 3.</b> I credit your balance. Check it with /balance.',
+    '',
+    'When an admin starts a paid round, everyone with an entry is in.',
+    'Extra credit carries over. Nobody wins or it gets cancelled: entry comes back.',
+  ].join('\n');
+}
+
+/** A forward that is not from the wallet bot, or a pasted copy of a confirmation. */
+export function walletHint(kind, s) {
+  const fix = 'Already deleted it? Ping an admin: they can /credit you for an entry or /fund your sponsor game.';
+  if (kind === 'copied') {
+    return [
+      'That looks copy-pasted. I only count the real thing.',
+      `Find Cwallet's "tip details" message, long-press it, Forward, pick me.`,
+      fix,
+    ].join('\n');
+  }
+  return [
+    `That forward isn't from @${esc(s.walletBot)}, so I can't count it.`,
+    `Forward Cwallet's own "tip details" message, not someone's repost of it.`,
+    fix,
+  ].join('\n');
+}
+
+export function unreadableTip(s) {
+  const vault = esc(s.vaultUsername || 'VAULT');
+  return [
+    "Couldn't read that as a tip to the vault.",
+    `It has to be one ${esc(s.token)} tip to @${vault}. No rains, no other coins.`,
+    'Looks right and still no dice? An admin can /fund your game or /credit your entry.',
   ].join('\n');
 }
 

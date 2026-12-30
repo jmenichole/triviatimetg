@@ -176,7 +176,7 @@ test('max players: the lobby starts the moment it fills', async () => {
 test('wallet forwards: someone else\'s confirmation is refused; a duplicate is not counted twice; plain tips are entries', async () => {
   const h = await setup();
   const r1 = await E.handleWalletMessage(h.deps, forwardedTip(user(5, 'thief'), 'jmenichole tip details:\n\nUSDC +10 Skaccii'));
-  assert.match(r1, /your own tip/);
+  assert.match(r1, /someone else's tip/);
   const bo = user(12, 'bo');
   const tip = forwardedTip(bo, 'bo tip details:\n\nUSDC +0.5 Skaccii', 1700000100);
   assert.match(await E.handleWalletMessage(h.deps, tip), /Balance: 0\.50 USDC/);

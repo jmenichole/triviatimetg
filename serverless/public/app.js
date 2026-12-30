@@ -19,6 +19,17 @@
   }
 
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+  // "How it works": shown on the first visit, reopened from the footer link.
+  var HOWTO_KEY = 'howto_seen_v1';
+  function howtoSeen() {
+    try { return window.localStorage.getItem(HOWTO_KEY) === '1'; } catch (e) { return false; }
+  }
+  function howto(on) {
+    autoHowto = false;
+    show('howto', on);
+    if (!on) { try { window.localStorage.setItem(HOWTO_KEY, '1'); } catch (e) { /* private mode */ } }
+  }
   function status(title, sub) {
     show('status', true);
     show('play', false);
@@ -97,6 +108,7 @@
   function render() {
     var s = state || {};
     if (s.brand) { $('brand-name').textContent = s.brand; document.title = s.brand; }
+    if (s.secondsPerQuestion) $('howto-secs').textContent = String(s.secondsPerQuestion);
     $('free-line').textContent = s.freeLine || '';
     var g = s.game;
     $('my-score').textContent = g ? String(g.myScore) : '0';
@@ -117,6 +129,8 @@
     if (!g.question) return status('Get ready', 'First question is coming.');
     show('status', false);
     show('play', true);
+    // A question is live: get the explainer out of the way (it comes back next visit until dismissed).
+    if (autoHowto) show('howto', false);
     $('q-count').textContent = 'Q' + (g.qIndex + 1) + '/' + g.total;
     var key = g.id + ':' + g.qIndex;
     if (key !== renderedKey) {
@@ -180,6 +194,14 @@
       if (!r.ok) $('status-sub').textContent = r.message;
     });
   });
+
+  $('howto-ok').addEventListener('click', function () { howto(false); });
+  $('howto-open').addEventListener('click', function () {
+    howto(true);
+    try { window.scrollTo(0, 0); } catch (e) { /* fine */ }
+  });
+  var autoHowto = !howtoSeen();
+  if (autoHowto) show('howto', true);
 
   setInterval(tick, 200);
   poll();

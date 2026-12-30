@@ -54,6 +54,27 @@ export async function miniAppLink(deps, s, gameId) {
   return `https://t.me/${bot}${short}?startapp=${gameId ? `g${gameId}` : 'home'}`;
 }
 
+/** https://t.me/<bot>?start=<payload>: opens a DM with the bot. Payload: A-Z a-z 0-9 _ - only. */
+export async function botLink(deps, payload) {
+  const bot = await deps.botUsername().catch(() => null);
+  if (!bot) return null;
+  return `https://t.me/${bot}${payload ? `?start=${payload}` : ''}`;
+}
+
+/** A link into the game group when Telegram gives us one (public @name, or an invite link). */
+export async function groupLink(deps) {
+  const group = await deps.store.getGroup();
+  if (!group) return null;
+  try {
+    const c = await deps.api.getChat({ chat_id: group });
+    if (c?.username) return `https://t.me/${c.username}`;
+    if (c?.invite_link) return c.invite_link;
+  } catch {
+    /* fine, no button */
+  }
+  return null;
+}
+
 function displayName(u) {
   return [u?.first_name, u?.last_name].filter(Boolean).join(' ') || u?.username || 'someone';
 }
@@ -104,7 +125,71 @@ async function notifyAdmins(deps, text) {
   }
 }
 
+// ---------------------------------------------------------------- welcome post
+
+/** Play (Mini App), Rules and Sponsor. Rules and Sponsor open the DM so the group stays quiet. */
+export async function welcomeKeyboard(deps, s) {
+  const row = [];
+  const play = await miniAppLink(deps, s, null);
+  if (play) row.push({ text: 'Play', url: play });
+  const rules = await botLink(deps, 'rules');
+  if (rules) row.push({ text: 'Rules', url: rules });
+  const sponsor = await botLink(deps, 'sponsor');
+  if (sponsor) row.push({ text: 'Sponsor', url: sponsor });
+  return { inline_keyboard: [row] };
+}
+
+/**
+ * Post the how-to-play message in the game group and pin it. The previous welcome is unpinned and
+ * deleted so there is only ever one. Returns { ok, pinned, text }.
+ */
+export async function postWelcome(deps) {
+  const s = await settings(deps);
+  const group = await deps.store.getGroup();
+  if (!group) return { ok: false, pinned: false, text: 'No game group yet. Add me to the group, or run /setup there.' };
+  const msg = await send(deps, group, T.welcomePostText(s), { reply_markup: await welcomeKeyboard(deps, s) });
+  if (!msg) return { ok: false, pinned: false, text: "Couldn't post in the group. Am I still in there?" };
+  const prev = await deps.store.getWelcome();
+  if (prev?.messageId && Number(prev.chatId) === Number(group)) {
+    await deps.api.unpinChatMessage({ chat_id: group, message_id: prev.messageId }).catch(() => undefined);
+    await deps.api.deleteMessage({ chat_id: group, message_id: prev.messageId }).catch(() => undefined);
+  }
+  await deps.store.setWelcome({ chatId: group, messageId: msg.message_id });
+  let pinned = true;
+  try {
+    await deps.api.pinChatMessage({ chat_id: group, message_id: msg.message_id, disable_notification: true });
+  } catch {
+    pinned = false;
+  }
+  return {
+    ok: true,
+    pinned,
+    text: pinned ? 'Welcome posted and pinned.' : "Welcome posted, but I couldn't pin it. Make me an admin with pin rights, then /welcome again.",
+  };
+}
+
 // ---------------------------------------------------------------- sponsor setup
+
+/** Step 1: amount buttons from the sponsor minimum up. */
+export function sponsorAmountKeyboard(s) {
+  const min = s.sponsorMinMicro;
+  const picks = [...new Set([min, 10_000_000, 25_000_000, 50_000_000, 100_000_000].filter((x) => x >= min))].sort((a, b) => a - b).slice(0, 4);
+  return { inline_keyboard: [picks.map((m) => ({ text: `${formatAmount(m)} ${s.token}`, callback_data: `sa:${m}` }))] };
+}
+
+/** /sponsor with no amount: ask for one with buttons. Returns the sent message or null. */
+export async function askSponsorAmount(deps, chatId) {
+  const s = await settings(deps);
+  return send(deps, chatId, T.sponsorAmountText(s), { reply_markup: sponsorAmountKeyboard(s) });
+}
+
+async function fundKeyboard(deps, g) {
+  const rows = [];
+  const link = await groupLink(deps);
+  if (link) rows.push([{ text: 'Open the group', url: link }]);
+  rows.push([{ text: 'Cancel this game', callback_data: `sp:${g.id}:x:1` }]);
+  return { inline_keyboard: rows };
+}
 
 export function setupKeyboard(g) {
   const k = (label, data) => ({ text: label, callback_data: data });
@@ -143,6 +228,7 @@ export async function startSponsorDraft(deps, from, chatId, amountMicro) {
   });
   const msg = await send(deps, chatId, T.sponsorSetupText(g, pv, s, topicLabel(g.topic)), { reply_markup: setupKeyboard(g) });
   if (msg) await deps.store.updateGame(g.id, { setupMsgId: msg.message_id });
+  else await deps.store.updateGame(g.id, { status: 'cancelled' }, { status: 'draft' }); // could not reach them: no orphan draft
   return msg;
 }
 
@@ -152,19 +238,20 @@ export async function sponsorButton(deps, from, gameId, field, value) {
   const g = await deps.store.getGame(gameId);
   if (!g || g.kind !== 'sponsored') return 'That game is gone.';
   if (Number(g.sponsorId) !== Number(from.id)) return "Not your game. Start your own: /sponsor";
-  if (g.status !== 'draft') return 'Already locked in.';
   if (field === 'x') {
-    await deps.store.updateGame(g.id, { status: 'cancelled' }, { status: 'draft' });
-    await edit(deps, g.setupChatId, g.setupMsgId, 'Sponsor setup cancelled. No money moved.');
+    if (g.status !== 'draft' && g.status !== 'awaiting_funds') return 'Too late. It is funded. An admin can /cancelgame it.';
+    if (!(await deps.store.updateGame(g.id, { status: 'cancelled' }, { status: g.status }))) return 'Too late. It is funded.';
+    await edit(deps, g.setupChatId, g.setupMsgId, 'Sponsor setup cancelled. No money moved. Already tipped? Tell an admin, they will refund you.');
     return 'Cancelled.';
   }
+  if (g.status !== 'draft') return 'Already locked in.';
   if (field === 'go') {
     const questionCount = effectiveQuestionCount(g);
     const pv = preview(g, s.cutBps);
     const ok = await deps.store.updateGame(g.id, { status: 'awaiting_funds', questionCount, cutMicro: pv.cutMicro, prizeMicro: pv.prizeMicro }, { status: 'draft' });
     if (!ok) return 'Already locked in.';
     const fresh = await deps.store.getGame(g.id);
-    await edit(deps, g.setupChatId, g.setupMsgId, T.fundText(fresh, s));
+    await edit(deps, g.setupChatId, g.setupMsgId, T.fundText(fresh, s), { reply_markup: await fundKeyboard(deps, fresh) });
     return 'Locked. Now fund it.';
   }
   const next = applyChoice(g, field, value);
@@ -585,9 +672,9 @@ export async function handleWalletMessage(deps, msg) {
 
   // 2) Someone paying the vault: a sponsor funding a game, or an entry.
   const tip = parseVaultDeposit(text, entities, opts);
-  if (!tip) return "Couldn't read that as a tip to the vault. An admin can sort it with /fund or /credit.";
+  if (!tip) return T.unreadableTip(s);
   const from = msg.from;
-  if (trust.forwarded && !forwarderIsSender(from, tip)) return 'Forward your own tip confirmation. That one is someone else\'s.';
+  if (trust.forwarded && !forwarderIsSender(from, tip)) return "That's someone else's tip. Forward your own Cwallet confirmation. Cwallet shows your name under a different name? An admin can /credit or /fund you.";
   if (!(await deps.store.recordTip(key, { kind: 'deposit', amountMicro: tip.amountMicro, from: from?.id ?? null }))) return 'Already counted that one.';
   await rememberUser(deps, from);
 
@@ -597,15 +684,40 @@ export async function handleWalletMessage(deps, msg) {
   if (waiting) {
     if (tip.amountMicro < waiting.amountMicro) {
       await notifyAdmins(deps, `Short sponsor tip: ${T.at(from.username)} sent ${T.money(tip.amountMicro, s.token)} for game #${waiting.id} (${T.money(waiting.amountMicro, s.token)}). Not funded.`);
-      return `That is ${T.money(tip.amountMicro, s.token)}. Game #${waiting.id} needs ${T.money(waiting.amountMicro, s.token)}. An admin will sort it.`;
+      return `That is ${T.money(tip.amountMicro, s.token)}. Game #${waiting.id} needs ${T.money(waiting.amountMicro, s.token)}. Not funded yet. The admins got pinged and will sort it.`;
     }
     await fundGame(deps, waiting.id, 'tip');
     const extraMicro = tip.amountMicro - waiting.amountMicro;
     if (extraMicro > 0) await deps.store.addBalance(from.id, extraMicro);
-    return `Game #${waiting.id} is funded. ${extraMicro > 0 ? `Extra ${T.money(extraMicro, s.token)} went to your entry balance. ` : ''}Lobby's in the group.`;
+    const fresh = await deps.store.getGame(waiting.id);
+    const where = fresh?.status === 'queued' ? 'It is queued and opens after the current game.' : 'The lobby is live in the group. Go hype it.';
+    return [
+      `<b>Done. Game #${waiting.id} is funded.</b>`,
+      `Prize: ${T.money(waiting.prizeMicro, s.token)}. ${where}`,
+      extraMicro > 0 ? `Extra ${T.money(extraMicro, s.token)} went to your entry balance.` : null,
+    ].filter(Boolean).join('\n');
   }
   const bal = await deps.store.addBalance(from.id, tip.amountMicro);
-  return `Got it. ${T.money(tip.amountMicro, s.token)} credited. Balance: ${T.money(bal, s.token)}.`;
+  const entries = Math.floor(bal / s.entryPriceMicro);
+  return [
+    `<b>Got it. ${T.money(tip.amountMicro, s.token)} credited.</b>`,
+    `Balance: ${T.money(bal, s.token)} (${entries} entr${entries === 1 ? 'y' : 'ies'}).`,
+    entries > 0 ? "You're in the next paid round when an admin starts it." : `One entry is ${T.money(s.entryPriceMicro, s.token)}.`,
+  ].join('\n');
+}
+
+/**
+ * DM only: a message that tried to be a confirmation and is not one we can trust. Returns a hint, or
+ * null when the message has nothing to do with tips (so the group never hears about it).
+ */
+export async function walletHintFor(deps, msg) {
+  if (msg?.chat?.type !== 'private') return null;
+  const text = msg.text ?? msg.caption ?? '';
+  if (text.startsWith('/')) return null;
+  const s = await settings(deps);
+  if (msg.forward_origin) return T.walletHint('forward', s);
+  if (/tip\s+details/i.test(text)) return T.walletHint('copied', s);
+  return null;
 }
 
 // ---------------------------------------------------------------- Mini App view
@@ -618,7 +730,7 @@ export async function playerView(deps, user, gameIdHint) {
     const active = await deps.store.findGames({ status: ACTIVE });
     g = active.sort((a, b) => b.id - a.id)[0] ?? g;
   }
-  const base = { brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, me: { id: user?.id ?? null, username: user?.username ?? null } };
+  const base = { brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, secondsPerQuestion: T.secs(s), me: { id: user?.id ?? null, username: user?.username ?? null } };
   if (!g) return { ...base, game: null };
   const player = user ? await deps.store.getPlayer(g.id, user.id) : null;
   const now = deps.now();

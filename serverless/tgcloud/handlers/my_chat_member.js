@@ -5,8 +5,8 @@
 import { api } from 'sdk';
 import { BRAND_NAME } from '../lib/brand.js';
 import { deps } from '../lib/deps.js';
-import { settings } from '../lib/engine.js';
-import { PLAYER_COMMANDS, ADMIN_COMMANDS } from '../lib/commands.js';
+import { postWelcome, settings } from '../lib/engine.js';
+import { registerCommands } from '../lib/commands.js';
 
 export default async function (update) {
   const chat = update.chat;
@@ -23,8 +23,10 @@ export default async function (update) {
     return;
   }
   await deps.store.setGroup(chat.id);
-  await api.setMyCommands({ commands: PLAYER_COMMANDS }).catch(() => undefined);
-  await api.setMyCommands({ commands: ADMIN_COMMANDS, scope: { type: 'chat_administrators', chat_id: chat.id } }).catch(() => undefined);
-  const tip = now === 'administrator' ? '' : '\nMake me an admin so I can pin lobbies.';
-  await api.sendMessage({ chat_id: chat.id, text: `${BRAND_NAME} is set up here. /rules for how it works.${tip}` }).catch(() => undefined);
+  await registerCommands(deps, chat.id);
+  // The pinned how-to-play post is the setup message. It says so itself when it could not pin.
+  const w = await postWelcome(deps);
+  if (!w.pinned) {
+    await api.sendMessage({ chat_id: chat.id, text: `${BRAND_NAME} is set up here. Make me an admin with pin rights, then an admin runs /welcome.` }).catch(() => undefined);
+  }
 }

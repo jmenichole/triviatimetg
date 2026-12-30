@@ -24,6 +24,16 @@
         </div>
       </header>
 
+      <section id="howto" class="card howto hidden" aria-labelledby="howto-title">
+        <div id="howto-title" class="status-title">How it works</div>
+        <ol class="steps">
+          <li><b>Join a game.</b> Lobby opens, tap Join. Free.</li>
+          <li><b>Answer fast.</b> <span id="howto-secs">10</span> seconds per question. First tap counts.</li>
+          <li><b>Get paid.</b> Most right wins, fastest breaks ties. The admin pays winners in USDC.</li>
+        </ol>
+        <button id="howto-ok" class="primary" type="button">Got it</button>
+      </section>
+
       <section id="status" class="card center">
         <div id="status-title" class="status-title">Loading</div>
         <div id="status-sub" class="muted"></div>
@@ -47,6 +57,7 @@
 
       <footer class="muted small center foot" id="sponsor-line"></footer>
       <footer class="muted small center">Most right wins. Fastest breaks ties. Skill, not luck.</footer>
+      <footer class="small center foot-link"><button id="howto-open" class="link" type="button">How it works</button></footer>
     </main>
     <script src="/app.js"></script>
   </body>

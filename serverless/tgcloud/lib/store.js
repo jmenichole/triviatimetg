@@ -32,6 +32,13 @@ export const store = {
   async setGroup(chatId) {
     await kv.set('group', chatId);
   },
+  /** The pinned welcome post: { chatId, messageId }, or null. */
+  async getWelcome() {
+    return await kv.get('welcome');
+  },
+  async setWelcome(ref) {
+    await kv.set('welcome', ref);
+  },
 
   // ---- users and entry balances
   async upsertUser({ id, username, name }) {
