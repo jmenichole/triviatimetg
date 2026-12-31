@@ -262,3 +262,24 @@ test('nobody right: no winner, sponsor refunded in full', async () => {
   assert.match(h.api.sent(GROUP).find((t) => t.includes('results')), /full refund/);
   assert.deepEqual((await h.store.listPayouts({ gameId: g.id })).map((p) => [p.username, p.amountMicro, p.kind]), [['jmenichole', 12_000_000, 'refund']]);
 });
+
+test('real "tipped:" forward: only the vault line is credited when one /tip hit several people', async () => {
+  const h = await setup();
+  const serina = user(31, 'Serina99');
+  const r = await E.handleWalletMessage(h.deps, forwardedTip(serina, '@Serina99 tipped:\nUSDC +1 @MiaEricson\nUSDC +0.25 @skaccii', 1700000200));
+  assert.match(r, /0\.25 USDC credited/);
+  assert.match(r, /Balance: 0\.25 USDC/);
+  assert.match(await E.handleWalletMessage(h.deps, forwardedTip(serina, '@Serina99 tipped:\nUSDC +1 @MiaEricson', 1700000300)), /Couldn't read that as a tip to the vault/);
+});
+
+test('one vault /tip to several winners marks each matching payout paid', async () => {
+  const h = await setup();
+  const [a, b] = await h.store.addPayouts([
+    { gameId: 1, userId: 11, username: 'ann', amountMicro: 2_500_000, kind: 'prize' },
+    { gameId: 1, userId: 12, username: 'bo', amountMicro: 2_500_000, kind: 'prize' },
+  ]);
+  await h.store.createGame({ kind: 'sponsored', status: 'finished', chatId: GROUP, sponsorUsername: 'jmenichole' });
+  const r = await E.handleWalletMessage(h.deps, forwardedTip(user(ADMIN, 'skaccii'), '@skaccii tipped:\nUSDC +2.5 @ann\nUSDC +2.5 @bo'));
+  assert.match(r, new RegExp(`payout #${a.id}, payout #${b.id}`));
+  assert.equal((await h.store.listPayouts({ status: 'pending' })).length, 0);
+});

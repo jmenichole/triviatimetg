@@ -272,6 +272,8 @@
     var s = state || {};
     paintBrand(s.brand);
     if (s.secondsPerQuestion) $('howto-secs').textContent = String(s.secondsPerQuestion);
+    show('howto-entry', !!s.entry);
+    if (s.entry) { $('howto-entry-price').textContent = s.entry.price; $('howto-entry-cmd').textContent = s.entry.command; }
     $('free-line').textContent = s.freeLine || '';
     var g = s.game;
     $('my-score').textContent = g ? String(g.myScore) : '0';
@@ -390,6 +392,22 @@
   });
 
   $('howto-ok').addEventListener('click', function () { howto(false); });
+  // Copy the entry command. Clipboard API first, a hidden textarea as the fallback for older webviews.
+  $('howto-entry-copy').addEventListener('click', function () {
+    var cmd = $('howto-entry-cmd').textContent;
+    var btn = $('howto-entry-copy');
+    function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).then(done, fallback);
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = cmd; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { /* user can still long-press the text */ }
+      document.body.removeChild(ta);
+    }
+  });
   $('howto-open').addEventListener('click', function () {
     howto(true);
     try { window.scrollTo(0, 0); } catch (e) { /* fine */ }

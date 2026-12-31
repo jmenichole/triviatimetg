@@ -201,3 +201,4 @@ body {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .confetti { display: none; }
 }
+.copy-cmd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; user-select: all; -webkit-user-select: all; word-break: break-all; }

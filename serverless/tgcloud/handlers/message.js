@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Every message: commands, and forwarded Cwallet confirmations (bots cannot see other bots'
-// messages, so players forward the "tip details" message to the bot).
+// messages, so players forward the Cwallet "tipped" confirmation to the bot).
 
 import { api } from 'sdk';
 import { handleCommand } from '../lib/commands.js';

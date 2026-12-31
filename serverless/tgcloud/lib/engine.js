@@ -130,6 +130,12 @@ async function notifyAdmins(deps, text) {
 // ---------------------------------------------------------------- welcome post
 
 /** Play (Mini App), Rules and Sponsor. Rules and Sponsor open the DM so the group stays quiet. */
+/** A "Full rules" button under the short /rules. It opens the long version in DM, so the group stays tidy. */
+export async function rulesKeyboard(deps) {
+  const link = await botLink(deps, 'rules_full');
+  return link ? { reply_markup: { inline_keyboard: [[{ text: 'Full rules', url: link }]] } } : {};
+}
+
 export async function welcomeKeyboard(deps, s) {
   const row = [];
   const play = await miniAppLink(deps, s, null);
@@ -663,15 +669,22 @@ export async function handleWalletMessage(deps, msg) {
   const opts = { vaultUsername: s.vaultUsername, vaultNames: s.vaultNames, token: s.token };
   const key = tipDedupeKey(trust.originDate ?? msg.date, text);
 
-  // 1) The vault paying someone: mark the matching pending payout paid.
+  // 1) The vault paying someone: mark the matching pending payout(s) paid. One /tip can pay several.
   const out = parseVaultPayout(text, entities, opts);
   if (out) {
-    if (!(await deps.store.recordTip(key, { kind: 'payout', amountMicro: out.amountMicro, from: msg.from?.id ?? null }))) return 'Already counted that one.';
+    const total = out.tips.reduce((a, x) => a + x.amountMicro, 0);
+    if (!(await deps.store.recordTip(key, { kind: 'payout', amountMicro: total, from: msg.from?.id ?? null }))) return 'Already counted that one.';
     const pending = await deps.store.listPayouts({ status: 'pending' });
-    const match = pending.find((p) => p.amountMicro === out.amountMicro && partyMatches(out.recipient, { username: p.username, id: p.userId }));
-    if (!match) return 'Saw a vault payout but no pending line matches it. An admin can /markpaid.';
-    await markPaid(deps, match.id);
-    return `Marked paid: payout #${match.id}.`;
+    const marked = [];
+    for (const x of out.tips) {
+      const match = pending.find((p) => !marked.includes(p.id) && p.amountMicro === x.amountMicro && partyMatches(x.recipient, { username: p.username, id: p.userId }));
+      if (!match) continue;
+      await markPaid(deps, match.id);
+      marked.push(match.id);
+    }
+    if (!marked.length) return 'Saw a vault payout but no pending line matches it. An admin can /markpaid.';
+    const missed = out.tips.length - marked.length;
+    return `Marked paid: ${marked.map((id) => `payout #${id}`).join(', ')}.${missed ? ` ${missed} line${missed === 1 ? '' : 's'} matched nothing. An admin can /markpaid.` : ''}`;
   }
 
   // 2) Someone paying the vault: a sponsor funding a game, or an entry.
@@ -720,7 +733,7 @@ export async function walletHintFor(deps, msg) {
   if (text.startsWith('/')) return null;
   const s = await settings(deps);
   if (msg.forward_origin) return T.walletHint('forward', s);
-  if (/tip\s+details/i.test(text)) return T.walletHint('copied', s);
+  if (/tip\s+details|\btipped\s*:/i.test(text)) return T.walletHint('copied', s);
   return null;
 }
 
@@ -739,7 +752,7 @@ export async function playerView(deps, user, gameIdHint) {
     const last = await deps.store.getLastFinished();
     if (last && deps.now() - Number(last.at) < RESULTS_SHOW_MS) g = await deps.store.getGame(last.gameId);
   }
-  const base = { brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, secondsPerQuestion: T.secs(s), me: { id: user?.id ?? null, username: user?.username ?? null } };
+  const base = { brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, secondsPerQuestion: T.secs(s), entry: T.entryCopy(s), me: { id: user?.id ?? null, username: user?.username ?? null } };
   if (!g) return { ...base, game: null };
   const player = user ? await deps.store.getPlayer(g.id, user.id) : null;
   const now = deps.now();

@@ -22,6 +22,30 @@ export function money(micro, token = 'USDC') {
 export function tipLine(username, micro, token = 'USDC') {
   return `/tip ${formatAmount(micro)} ${token} @${username}`;
 }
+/**
+ * The exact Cwallet command a player or sponsor pastes in the game group: `/tip AMOUNT TOKEN @vault`.
+ * Format per Cwallet's docs and bot menu: /tip TokenAmount TokenName @username. No memo or tag: the
+ * bot matches a tip by who forwards the confirmation (and their open sponsor game, if any), not by text.
+ * Returns null while no vault is set, so nobody gets told to tip a placeholder.
+ */
+export function tipCommand(micro, s) {
+  const vault = String(s.vaultUsername ?? '').trim().replace(/^@/, '');
+  if (!vault) return null;
+  return `/tip ${formatAmount(micro)} ${s.token} @${vault}`;
+}
+
+/** The command as a Telegram code span: one tap copies it. Falls back to a plain line with no vault. */
+export function copyBlock(micro, s) {
+  const cmd = tipCommand(micro, s);
+  return cmd ? `<code>${esc(cmd)}</code>` : 'No vault set yet, so hold that thought. An admin needs to /set vault first.';
+}
+
+/** Entry copy for the Mini App "How it works" card. Null when there is nothing to copy yet. */
+export function entryCopy(s) {
+  const command = tipCommand(s.entryPriceMicro, s);
+  return command ? { price: money(s.entryPriceMicro, s.token), command } : null;
+}
+
 function more(lines) {
   return `<blockquote expandable>${lines.join('\n')}</blockquote>`;
 }
@@ -47,9 +71,10 @@ export function welcomeText(s) {
   return [
     `<b>${BRAND_NAME}</b>`,
     'Trivia for the chronically online. Most right wins. Fastest breaks ties.',
-    `Anyone can sponsor a free game from ${money(s.sponsorMinMicro, s.token)}: /sponsor`,
-    'Paid rounds take an entry: /entry',
+    `Sponsor a free game from ${money(s.sponsorMinMicro, s.token)}: /sponsor`,
+    `Paid round entry is ${money(s.entryPriceMicro, s.token)}: /entry`,
     FREE_TO_PLAY,
+    ADULTS_ONLY,
   ].join('\n');
 }
 
@@ -59,16 +84,17 @@ export function welcomePostText(s) {
     `<b>${BRAND_NAME}</b>: trivia for people who should be doing something else.`,
     '',
     '<b>How to play</b>',
-    '1. A lobby drops in here. Tap Join.',
-    `2. Answer fast. ${secs(s)}s per question. First tap counts.`,
-    '3. Most right wins. Fastest breaks ties. Winners get paid in USDC.',
+    `Lobby drops, tap Join. ${secs(s)}s per question. First tap counts.`,
+    'Most right wins. Fastest breaks ties. Winners get paid in USDC.',
+    `Paid round entry, tap to copy and paste here: ${copyBlock(s.entryPriceMicro, s)}`,
+    `Got ${money(s.sponsorMinMicro, s.token)}+? Tap Sponsor and be a legend.`,
     '',
-    `Got ${money(s.sponsorMinMicro, s.token)}+ and want to be a legend? Tap Sponsor.`,
     `<b>${FREE_TO_PLAY}</b>`,
+    ADULTS_ONLY,
   ].join('\n');
 }
 
-/** /adminhelp: every admin command in one short message. */
+/** /adminhelp. */
 export function adminHelpText() {
   return [
     '<b>Admin cheat sheet</b>',
@@ -87,8 +113,30 @@ export function adminHelpText() {
   ].join('\n');
 }
 
+/** /rules: the scannable version. The long one lives behind a button and /rules full. */
 export function rulesText(s) {
-  const vault = esc(s.vaultUsername || 'VAULT');
+  return [
+    `<b>${BRAND_NAME}: Trivia</b>`,
+    `Most right wins. Fastest breaks ties. ${secs(s)}s per question.`,
+    `<b>${ADULTS_ONLY}</b>`,
+    '',
+    '<b>Sponsored games</b>',
+    `<b>${FREE_TO_PLAY}</b>`,
+    `Someone puts up ${money(s.sponsorMinMicro, s.token)}+. You play for it.`,
+    `Under ${s.minPlayers} players and the sponsor gets it all back.`,
+    'Be that someone: /sponsor. It hands you your exact /tip line.',
+    '',
+    '<b>Paid rounds</b>',
+    `Entry: ${money(s.entryPriceMicro, s.token)}. Tap to copy, paste in the group:`,
+    copyBlock(s.entryPriceMicro, s),
+    "Then forward Cwallet's reply to me. That's your receipt.",
+    '',
+    'An admin pays winners from the vault. Fine print: /rules full',
+  ].join('\n');
+}
+
+/** /rules full: everything. */
+export function rulesFullText(s) {
   return [
     `<b>${BRAND_NAME}: Trivia</b>`,
     'Most right answers wins. Fastest time breaks ties.',
@@ -109,8 +157,8 @@ export function rulesText(s) {
     ]),
     '',
     '<b>Paid rounds</b>',
-    `Entry: ${money(s.entryPriceMicro, s.token)}. /entry walks you through it. Short version, paste in the group:`,
-    `<code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(s.token)} @${vault}</code>`,
+    `Entry: ${money(s.entryPriceMicro, s.token)}. Tap to copy, paste it in the group:`,
+    copyBlock(s.entryPriceMicro, s),
     more([
       'Then forward the Cwallet confirmation to me. Bots cannot see other bots, so the forward is your receipt.',
       `Starts at a ${money(s.minPotMicro, s.token)} pot. Pot = entries minus ${bpsToPercent(s.cutBps)}% house cut.`,
@@ -154,14 +202,13 @@ export function sponsorSetupText(setup, pv, s, topicLabel) {
 }
 
 export function fundText(g, s) {
-  const vault = esc(s.vaultUsername || 'VAULT');
   return [
     `<b>Game #${g.id} is locked. Prize after cut: ${money(g.prizeMicro, s.token)}.</b>`,
     '',
-    '<b>Step 2 of 3: pay.</b> Copy this, send it in the game group:',
-    `<code>/tip ${formatAmount(g.amountMicro)} ${esc(s.token)} @${vault}</code>`,
+    '<b>Step 2 of 3: pay.</b> Tap to copy, paste it in the game group:',
+    copyBlock(g.amountMicro, s),
     '',
-    '<b>Step 3 of 3: prove it.</b> Cwallet replies with "tip details".',
+    '<b>Step 3 of 3: prove it.</b> Cwallet answers with "tipped" and your amount.',
     'Forward that message to me, right here in this DM.',
     'Forward it. No copy-paste, no screenshots. Those can be faked.',
     '',
@@ -172,13 +219,12 @@ export function fundText(g, s) {
 
 /** Paid-round entry steps (/entry, /start entry). */
 export function entryText(s) {
-  const vault = esc(s.vaultUsername || 'VAULT');
   return [
     `<b>Paid round entry: ${money(s.entryPriceMicro, s.token)}</b>`,
     '',
-    '<b>Step 1.</b> Copy this, send it in the game group:',
-    `<code>/tip ${formatAmount(s.entryPriceMicro)} ${esc(s.token)} @${vault}</code>`,
-    '<b>Step 2.</b> Forward Cwallet\'s "tip details" reply to me in DM.',
+    '<b>Step 1.</b> Tap to copy, paste it in the game group:',
+    copyBlock(s.entryPriceMicro, s),
+    '<b>Step 2.</b> Cwallet answers with "tipped". Forward that to me in DM. It is your receipt.',
     '<b>Step 3.</b> I credit your balance. Check it with /balance.',
     '',
     'When an admin starts a paid round, everyone with an entry is in.',
@@ -192,13 +238,13 @@ export function walletHint(kind, s) {
   if (kind === 'copied') {
     return [
       'That looks copy-pasted. I only count the real thing.',
-      `Find Cwallet's "tip details" message, long-press it, Forward, pick me.`,
+      `Find Cwallet's "tipped" message, long-press it, Forward, pick me.`,
       fix,
     ].join('\n');
   }
   return [
     `That forward isn't from @${esc(s.walletBot)}, so I can't count it.`,
-    `Forward Cwallet's own "tip details" message, not someone's repost of it.`,
+    `Forward Cwallet's own "tipped" message, not someone's repost of it.`,
     fix,
   ].join('\n');
 }

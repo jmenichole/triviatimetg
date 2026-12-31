@@ -58,7 +58,7 @@ test('/start payloads from the welcome buttons: rules, sponsor, entry', async ()
   const h = await setup();
   const ann = user(11, 'ann');
   await handleCommand(h.deps, dmMsg(ann, '/start rules'));
-  assert.match(h.api.sent(11).pop(), /Most right answers wins/);
+  assert.match(h.api.sent(11).pop(), /Most right wins/);
   await handleCommand(h.deps, dmMsg(ann, '/start sponsor'));
   const ask = calls(h, 'sendMessage').pop().params;
   assert.match(ask.text, /Step 1 of 3/);
@@ -216,4 +216,25 @@ test('Mini App state carries the seconds per question for the explainer', async 
   const h = await setup();
   const v = await E.playerView(h.deps, user(11, 'ann'), null);
   assert.equal(v.secondsPerQuestion, 10);
+  assert.equal(v.entry.command, '/tip 0.25 USDC @skaccii');
+});
+
+test('default timer is 10s; /set seconds still overrides it', async () => {
+  const h = await setup();
+  assert.equal((await E.settings(h.deps)).questionMs, 10_000);
+  await handleCommand(h.deps, groupMsg(user(ADMIN, 'boss'), '/set seconds 12'));
+  assert.equal((await E.settings(h.deps)).questionMs, 12_000);
+});
+
+test('/rules is the short one with a Full rules button; /rules full and the button give the long one', async () => {
+  const h = await setup();
+  const ann = user(11, 'ann');
+  await handleCommand(h.deps, groupMsg(ann, '/rules'));
+  const r = calls(h, 'sendMessage').pop().params;
+  assert.match(r.text, /Fine print: \/rules full/);
+  assert.equal(buttons(r.reply_markup)[0].url, 'https://t.me/tilt_test_bot?start=rules_full');
+  await handleCommand(h.deps, groupMsg(ann, '/rules full'));
+  assert.match(h.api.sent(GROUP).pop(), /One seat per Telegram account/);
+  await handleCommand(h.deps, dmMsg(ann, '/start rules_full'));
+  assert.match(h.api.sent(11).pop(), /One seat per Telegram account/);
 });

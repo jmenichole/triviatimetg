@@ -204,7 +204,11 @@ export async function handleCommand(deps, msg) {
         return true;
       }
       if (p === 'rules') {
-        await reply(deps, msg, T.rulesText(s));
+        await reply(deps, msg, T.rulesText(s), await E.rulesKeyboard(deps));
+        return true;
+      }
+      if (p === 'rules_full') {
+        await reply(deps, msg, T.rulesFullText(s));
         return true;
       }
       if (p === 'entry') {
@@ -230,7 +234,8 @@ export async function handleCommand(deps, msg) {
     }
     case 'help':
     case 'rules':
-      await reply(deps, msg, T.rulesText(s));
+      if (/^(full|all|more)$/i.test(c.args[0] ?? '')) await reply(deps, msg, T.rulesFullText(s));
+      else await reply(deps, msg, T.rulesText(s), await E.rulesKeyboard(deps));
       return true;
     case 'play': {
       if (s.mode !== 'miniapp') {

@@ -40,8 +40,11 @@ test('real format with entities: text_mention gives the user id, mention gives t
   assert.deepEqual([t2.sender.username, t2.recipient.username], ['jmenichole', 'skaccii']);
 });
 
-test('real format: rejects rains (several recipients), zero, junk', () => {
-  assert.equal(parseTipDetails('a tip details:\n\nUSDC +1 bob\nUSDC +1 carol'), null);
+test('real format: zero, junk and rains are rejected; several recipients are listed, not credited blindly', () => {
+  const multi = parseTipDetails('a tip details:\n\nUSDC +1 bob\nUSDC +1 carol');
+  assert.equal(multi.tips.length, 2);
+  assert.equal(multi.recipient, undefined, 'no single recipient on a multi-line tip');
+  assert.equal(parseVaultDeposit('a tip details:\n\nUSDC +1 bob\nUSDC +1 carol', [], { vaultUsername: 'vault', token: 'USDC' }), null);
   assert.equal(parseTipDetails('a tip details:\n\nUSDC +0 bob'), null);
   assert.equal(parseTipDetails('hello\n\nworld'), null);
   assert.equal(parseAnyTip('Rain! jme tip details:\n\nUSDC +1 bob'), null);
@@ -86,4 +89,50 @@ test('dedupe key: stable across formatting, differs by time or amount', () => {
   assert.equal(tipDedupeKey(1700000000, '*jmenichole* tip details:\n\nUSDC +10 Skaccii'), a);
   assert.notEqual(tipDedupeKey(1700000001, REAL), a);
   assert.notEqual(tipDedupeKey(1700000000, REAL.replace('+10', '+11')), a);
+});
+
+// The real group confirmation for `/tip 1 USDT @MiaEricson` (from Jamie, Dec 31 2026).
+const TIPPED = '@Serina99 tipped:\nUSDT +1 @MiaEricson';
+
+test('real "tipped:" confirmation parses: sender, then TOKEN +AMOUNT @recipient', () => {
+  const t = parseTipDetails(TIPPED);
+  assert.equal(t.format, 'details');
+  assert.equal(t.sender.username, 'serina99');
+  assert.equal(t.token, 'USDT');
+  assert.equal(t.amountMicro, 1_000_000);
+  assert.equal(t.recipient.username, 'miaericson');
+  assert.equal(parseVaultDeposit(TIPPED, [], { vaultUsername: 'MiaEricson', token: 'USDT' })?.amountMicro, 1_000_000);
+  assert.equal(parseVaultDeposit(TIPPED, [], { vaultUsername: '@miaericson', token: 'USDC' }), null, 'wrong token');
+  // blank line between head and body, and mention entities, both fine
+  const spaced = '@Serina99 tipped:\n\nUSDT +1 @MiaEricson';
+  const ents = [{ type: 'mention', offset: 0, length: 9 }, { type: 'mention', offset: spaced.indexOf('@MiaEricson'), length: 11 }];
+  assert.equal(parseTipDetails(spaced, ents).recipient.username, 'miaericson');
+});
+
+test('"tipped:" with several recipients: only the vault line counts, the rest is ignored', () => {
+  const text = '@Serina99 tipped:\nUSDT +1 @MiaEricson\nUSDT +1 @TiltVault\nUSDT +1 @Ace817';
+  const t = parseTipDetails(text);
+  assert.deepEqual(t.tips.map((x) => x.recipient.username), ['miaericson', 'tiltvault', 'ace817']);
+  const d = parseVaultDeposit(text, [], { vaultUsername: 'tiltvault', token: 'USDT' });
+  assert.equal(d.amountMicro, 1_000_000);
+  assert.equal(d.recipient.username, 'tiltvault');
+  assert.equal(d.recipientCount, 3);
+  assert.equal(d.sender.username, 'serina99');
+  assert.ok(forwarderIsSender({ id: 1, username: 'Serina99' }, d));
+});
+
+test('"tipped:" to someone else is not a deposit; vault is never credited by its own tip', () => {
+  const o = { vaultUsername: 'tiltvault', token: 'USDT' };
+  assert.equal(parseVaultDeposit(TIPPED, [], o), null);
+  assert.equal(parseVaultDeposit('@Serina99 tipped:\nUSDT +1 @MiaEricson\nUSDT +2 @Ace817', [], o), null);
+  assert.equal(parseVaultDeposit('@TiltVault tipped:\nUSDT +1 @TiltVault', [], o), null);
+  assert.equal(parseTipDetails('@Serina99 tipped:\nUSDT +0 @TiltVault'), null);
+  assert.equal(parseTipDetails('@Serina99 tipped:\nhello there'), null);
+});
+
+test('"tipped:" from the vault to several winners is a payout with one line each', () => {
+  const o = { vaultUsername: 'tiltvault', token: 'USDT' };
+  const p = parseVaultPayout('@TiltVault tipped:\nUSDT +2.5 @ann\nUSDT +2.5 @bo', [], o);
+  assert.deepEqual(p.tips.map((x) => [x.recipient.username, x.amountMicro]), [['ann', 2_500_000], ['bo', 2_500_000]]);
+  assert.equal(parseVaultPayout(TIPPED, [], o), null);
 });

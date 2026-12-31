@@ -7,7 +7,7 @@ import { MICRO } from './money.js';
 export const DEFAULTS = Object.freeze({
   /** Cwallet/Telegram account that receives tips. Set with /set vault <username>. */
   vaultUsername: '',
-  /** Extra names the vault shows up as in Cwallet's "tip details" (display names). /set vaultname <name>. */
+  /** Extra names the vault shows up as in Cwallet's confirmations (display names). /set vaultname <name>. */
   vaultNames: [],
   /** The wallet bot whose confirmations count. */
   walletBot: 'cctip_bot',

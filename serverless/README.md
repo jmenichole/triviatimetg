@@ -86,13 +86,16 @@ Admins: `/settings` (buttons) `/adminhelp` `/welcome` `/startround` `/testround`
 `/set` keys: `vault`, `vaultname`, `vaultnames` (clear), `cut` (percent), `price`, `minpot`, `sponsormin`, `floor`, `lobby` (seconds), `minplayers`, `seconds` (per question, 5-60), `newcutoff`, `mode` (`chat`|`miniapp`), `miniapp` (short name or `none`), `paidtopic`, `paidq`, `admin ID`, `unadmin ID`, `walletbot`.
 
 ## Cwallet confirmation format
-Real message from Cwallet:
-```
-jmenichole tip details:
+Players and sponsors pay with Cwallet's own command, pasted in the group: `/tip AMOUNT TOKEN @vault` (per Cwallet's docs: `/tip TokenAmount TokenName @username1 @username2`, each tagged user gets the amount). The bot shows that exact line, filled from settings, in a tap-to-copy code span. No memo or tag is needed: a tip is matched by who forwards the confirmation, and by their open sponsor game if they have one.
 
-USDC +10 Skaccii
+Cwallet's group confirmation, as seen in a real group (Dec 2026):
 ```
-Sender, `tip details:`, then `TOKEN +AMOUNT RECIPIENT`. `tgcloud/lib/tipParser.js` reads mention/text_mention entities when present and falls back to the text. The older guessed shapes (`@a tipped @b 1 USDC`) still work as fallbacks. Only a forward whose origin is the wallet bot (or a message sent via it) is trusted, and the person forwarding must be the sender. Multi-recipient (rain) messages are never auto-credited.
+@Serina99 tipped:
+USDT +1 @MiaEricson
+```
+An earlier live message used `jmenichole tip details:` then a blank line, then `USDC +10 Skaccii`. Both parse: sender, `tipped:` or `tip details:`, then one `TOKEN +AMOUNT RECIPIENT` line per recipient. `tgcloud/lib/tipParser.js` reads mention/text_mention entities when present and falls back to the text. For a deposit only the single line to the vault counts; lines to other people are ignored. A vault payout to several winners marks each matching pending line paid. Messages that mention a rain or airdrop are never auto-credited. The older guessed shapes (`@a tipped @b 1 USDC`) still work as fallbacks. Only a forward whose origin is the wallet bot (or a message sent via it) is trusted, and the person forwarding must be the sender.
+
+`/rules` is the short version with a Full rules button (opens `/start rules_full` in DM). `/rules full` posts the long one.
 
 ## Layout
 ```
