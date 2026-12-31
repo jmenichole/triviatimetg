@@ -418,7 +418,7 @@ export function helperText(intent, s, ctx = {}) {
     case 'payouts':
       return `Winners get paid in ${esc(s.token)} from the vault. An admin sends it with Cwallet after results post. Not instant, not automatic. House cut is ${bpsToPercent(s.cutBps)}% on paid rounds, sponsor's call on sponsored games. Nothing after a while? Ping an admin.`;
     case 'free':
-      return `Sponsored games are free. ${FREE_TO_PLAY} Paid rounds take a ${entry} entry: /entry`;
+      return `Sponsored games: ${FREE_TO_PLAY} Paid rounds take a ${entry} entry: /entry`;
     case 'timer':
       return `${secs(s)}s per question, first tap counts. Paid rounds are ${s.paidQuestions} questions. Sponsored games run ${QUESTION_MIN}-${QUESTION_MAX}, the lobby post says how many.`;
     case 'cwallet':
