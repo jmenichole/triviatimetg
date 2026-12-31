@@ -54,7 +54,7 @@ test('No: the sponsor is told no admin is online, the game is off, nothing charg
   const { h, g } = await confirmed();
   assert.match(await E.adminOnlineAnswer(h.deps, user(ADMIN, 'boss'), g.id, false), /no admin is online/);
   assert.equal(sponsorScreen(h), ADMIN_OFFLINE);
-  assert.match(ADMIN_OFFLINE, /^No admin online right now\. Try again in a bit\./);
+  assert.match(ADMIN_OFFLINE, /^No admin online right now\. Try again in a bit, or DM @jmenichole/);
   assert.equal((await h.store.getGame(g.id)).status, 'cancelled');
   assert.equal((await h.store.listPayouts({})).length, 0);
   assert.match(await E.adminOnlineAnswer(h.deps, user(ADMIN, 'boss'), g.id, true), /Already answered|timed out/);

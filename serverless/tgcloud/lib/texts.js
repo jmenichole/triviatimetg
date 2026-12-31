@@ -226,7 +226,7 @@ export function sponsorSummaryText(setup, pv, s, topicLabel) {
 
 export const ADMIN_CHECKING = 'Checking an admin is online to pay winners right after. Up to 5 min. Nothing is charged yet.';
 export const ADMIN_ONLINE = "<b>Admin's online. Prizes get paid right after the round.</b>";
-export const ADMIN_OFFLINE = 'No admin online right now. Try again in a bit. Nothing was charged.';
+export const ADMIN_OFFLINE = 'No admin online right now. Try again in a bit, or DM @jmenichole on Telegram or jmenichole on Discord. Nothing was charged.';
 
 /** DM to the admins when a sponsor confirms. */
 export function adminOnlineAsk(g, s, topicLabel) {
