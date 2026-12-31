@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
-// Opt-in sounds, synthesized with the Web Audio API (no audio files). OFF until the player turns
+// Opt-in pinball sounds, synthesized with the Web Audio API (no audio files). OFF until the player turns
 // them on; the choice is kept in localStorage. Nothing touches the audio hardware while off.
 (function (root) {
   'use strict';
@@ -47,19 +47,48 @@
     o.stop(t0 + dur + 0.02);
   }
 
+  // Short burst of filtered noise: the mechanical click/thunk under the pinball sounds.
+  function thunk(c, t0, dur, peak, freq) {
+    var len = Math.max(1, Math.floor(c.sampleRate * dur));
+    var buf = c.createBuffer(1, len, c.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    var src = c.createBufferSource();
+    src.buffer = buf;
+    var f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(freq || 1800, t0);
+    var g = c.createGain();
+    g.gain.setValueAtTime(peak || 0.2, t0);
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(t0);
+  }
+  // Noise needs createBuffer; fall back to a plain blip on audio stacks without it.
+  function click(c, t0, dur, peak, freq) {
+    if (c.createBuffer && c.createBufferSource && c.createBiquadFilter && c.sampleRate) thunk(c, t0, dur, peak, freq);
+    else tone(c, t0, freq || 1800, dur, 'square', peak * 0.4);
+  }
+
+  // Pinball machine voice: everything tiny, synthesized, no files.
   var SOUNDS = {
-    // Soft wood-block tick for each of the last 3 seconds.
-    tick: function (c, t) { tone(c, t, 1100, 0.06, 'triangle', 0.07); },
-    // Two quick rising notes.
-    correct: function (c, t) { tone(c, t, 784, 0.09, 'sine', 0.14); tone(c, t + 0.08, 1175, 0.16, 'sine', 0.14); },
-    // Low, short, slightly gritty buzz that drops.
-    wrong: function (c, t) { tone(c, t, 196, 0.26, 'sawtooth', 0.06, 130); tone(c, t, 98, 0.26, 'square', 0.03, 70); },
-    // Little fanfare: arpeggio up, held top note.
+    // Relay click for each of the last 3 seconds.
+    tick: function (c, t) { click(c, t, 0.03, 0.12, 2600); },
+    // Flipper: solenoid thunk when you lock in an answer.
+    flipper: function (c, t) { click(c, t, 0.05, 0.22, 900); tone(c, t, 140, 0.05, 'square', 0.05, 90); },
+    // Pop bumper: crack plus a bright bell ping, then score-reel ticks.
+    correct: function (c, t) {
+      click(c, t, 0.04, 0.22, 1400);
+      tone(c, t + 0.01, 1568, 0.18, 'triangle', 0.12);
+      for (var i = 0; i < 3; i++) click(c, t + 0.12 + i * 0.06, 0.02, 0.1, 3200);
+    },
+    // TILT: flat, gritty buzz.
+    wrong: function (c, t) { tone(c, t, 110, 0.38, 'sawtooth', 0.07); tone(c, t, 116, 0.38, 'square', 0.03); },
+    // Replay knocker: one hard knock, then chimes up.
     win: function (c, t) {
-      var notes = [523, 659, 784, 1047];
-      for (var i = 0; i < notes.length; i++) tone(c, t + i * 0.09, notes[i], 0.14, 'triangle', 0.12);
-      tone(c, t + 0.36, 1047, 0.5, 'sine', 0.1);
-      tone(c, t + 0.36, 1319, 0.5, 'sine', 0.06);
+      click(c, t, 0.08, 0.35, 300);
+      tone(c, t, 70, 0.12, 'sine', 0.2, 45);
+      var notes = [784, 988, 1175, 1568];
+      for (var i = 0; i < notes.length; i++) tone(c, t + 0.18 + i * 0.1, notes[i], 0.22, 'triangle', 0.1);
     },
   };
 

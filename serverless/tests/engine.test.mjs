@@ -2,6 +2,7 @@
 // End-to-end runs of the engine on the in-memory store: sponsor -> fund -> lobby -> questions -> payout.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as E from '../tgcloud/lib/engine.js';
 import { handleCommand } from '../tgcloud/lib/commands.js';
 import { questionById } from '../tgcloud/lib/questions.js';
@@ -86,7 +87,8 @@ test('top score game: 3 players, tie on top splits, results credit the sponsor, 
   const payouts = await h.store.listPayouts({ gameId: g.id });
   assert.deepEqual(payouts.map((p) => [p.username, p.amountMicro, p.kind]).sort(), [['ann', 4_650_000, 'prize'], ['bo', 4_650_000, 'prize']]);
   const groupPosts = h.api.sent(GROUP);
-  const result = groupPosts.find((t) => t.includes('results'));
+  assert.ok(groupPosts.some((t) => /is live\.<\/b>.*\nBall 1 launches in \d+s\./s.test(t)), 'round start says Ball 1');
+  const result = groupPosts.find((t) => t.includes('FINAL SCORE'));
   assert.match(result, /Sponsored by @jmenichole/);
   assert.match(result, /@ann: 4\.65 USDC/);
   assert.match(h.api.sent(ADMIN).pop(), /\/tip 4\.65 USDC @bo/);
@@ -259,7 +261,7 @@ test('nobody right: no winner, sponsor refunded in full', async () => {
   const ps = [user(11, 'ann'), user(12, 'bo'), user(13, 'cy')];
   for (const u of ps) await E.joinGame(h.deps, g.id, u);
   await drain(h, runners, { beforeTask: answering(h, () => ps.map((u) => [u, 'wrong', 1000])) });
-  assert.match(h.api.sent(GROUP).find((t) => t.includes('results')), /full refund/);
+  assert.match(h.api.sent(GROUP).find((t) => t.includes('FINAL SCORE')), /full refund/);
   assert.deepEqual((await h.store.listPayouts({ gameId: g.id })).map((p) => [p.username, p.amountMicro, p.kind]), [['jmenichole', 12_000_000, 'refund']]);
 });
 
@@ -282,4 +284,14 @@ test('one vault /tip to several winners marks each matching payout paid', async 
   const r = await E.handleWalletMessage(h.deps, forwardedTip(user(ADMIN, 'skaccii'), '@skaccii tipped:\nUSDC +2.5 @ann\nUSDC +2.5 @bo'));
   assert.match(r, new RegExp(`payout #${a.id}, payout #${b.id}`));
   assert.equal((await h.store.listPayouts({ status: 'pending' })).length, 0);
+});
+
+test('pinball flavor stays in the headers: round start says Ball 1, results say FINAL SCORE', async () => {
+  const T = await import('../tgcloud/lib/texts.js');
+  const g = { id: 7, questionCount: 5, playedCount: 5, kind: 'paid' };
+  const s = { token: 'USDC' };
+  const t = T.resultText(g, s, [{ username: 'ann', score: 3, totalMs: 4200 }], [], null);
+  assert.match(t.split('\n')[0], /^<b>FINAL SCORE · Game #7<\/b>$/);
+  const src = fs.readFileSync(new URL('../tgcloud/lib/engine.js', import.meta.url), 'utf8');
+  assert.match(src, /Ball 1 launches in \$\{lead\}s\./);
 });

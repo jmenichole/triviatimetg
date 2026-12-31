@@ -43,8 +43,9 @@ test('Mini App: brand name is not hardcoded in public/ (it comes from the state 
   }
 });
 
-function loadSound(storage = {}) {
+function loadSound(storage = {}, noise = false) {
   let contexts = 0;
+  let noiseBuffers = 0;
   const win = {
     localStorage: {
       getItem: (k) => (k in storage ? storage[k] : null),
@@ -56,24 +57,43 @@ function loadSound(storage = {}) {
       createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
     },
   };
+  // With noise: the pinball click path (buffer + filter). Without: the plain-oscillator fallback.
+  if (noise) {
+    Object.assign(win.AudioContext.prototype, {
+      sampleRate: 48000,
+      createBuffer(_ch, len) { noiseBuffers++; return { getChannelData: () => new Float32Array(len) }; },
+      createBufferSource() { return { connect() {}, start() {} }; },
+      createBiquadFilter() { return { type: '', frequency: { setValueAtTime() {} }, connect() {} }; },
+    });
+  }
   vm.runInNewContext(fs.readFileSync(path.join(pub, 'sound.js'), 'utf8'), { window: win, globalThis: win });
-  return { S: win.TiltSound, storage, contexts: () => contexts };
+  return { S: win.TiltSound, storage, contexts: () => contexts, noiseBuffers: () => noiseBuffers };
 }
 
 test('Mini App sounds: off by default, no audio touched while off, toggle persists', () => {
   const { S, storage, contexts } = loadSound();
   assert.equal(S.enabled(), false);
-  for (const n of ['tick', 'correct', 'wrong', 'win']) assert.equal(S.play(n), false);
+  for (const n of ['tick', 'flipper', 'correct', 'wrong', 'win']) assert.equal(S.play(n), false);
   S.unlock();
   assert.equal(contexts(), 0, 'no AudioContext while sounds are off');
   assert.equal(S.setEnabled(true), true);
   assert.equal(storage[S.KEY], '1');
-  for (const n of ['tick', 'correct', 'wrong', 'win']) assert.equal(S.play(n), true, n);
+  for (const n of ['tick', 'flipper', 'correct', 'wrong', 'win']) assert.equal(S.play(n), true, n);
   assert.equal(S.setEnabled(false), false);
   assert.equal(loadSound(storage).S.enabled(), false);
   assert.equal(loadSound({ [S.KEY]: '1' }).S.enabled(), true);
   const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
   assert.match(html, /id="sound-btn"[^>]*aria-pressed="false"/);
+});
+
+test('Mini App sounds: pinball set (flipper, bumper, tilt, knocker) plays on full Web Audio and on the fallback', () => {
+  const full = loadSound({}, true);
+  full.S.setEnabled(true);
+  for (const n of ['tick', 'flipper', 'correct', 'wrong', 'win']) assert.equal(full.S.play(n), true, n);
+  assert.ok(full.noiseBuffers() > 0, 'mechanical clicks use a noise buffer');
+  assert.equal(full.S.play('nope'), false);
+  const js = fs.readFileSync(path.join(pub, 'app.js'), 'utf8');
+  assert.match(js, /Sound\.play\('flipper'\)/);
 });
 
 test('Mini App state: a finished game shows winners with amounts and the player\'s own line, then times out', async () => {
@@ -118,4 +138,47 @@ test('Mini App state: a finished game shows winners with amounts and the player\
   assert.equal(watcher.game.result.mine, null);
   h.clock.advance(E.RESULTS_SHOW_MS + 1000);
   assert.equal((await E.playerView(h.deps, a, null)).game, null, 'results stop showing after a while');
+});
+
+test('Mini App pinball look: local logo, DMD numbers, drain lane, TILT lamp, HIGH SCORE board, no confetti', () => {
+  const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(pub, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(pub, 'app.js'), 'utf8');
+  // Header logo is a small local PNG (256px, web-sized).
+  assert.match(html, /<img class="logo" src="\/logo\.png"/);
+  const png = fs.readFileSync(path.join(pub, 'logo.png'));
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  assert.equal(png.readUInt32BE(16), 256);
+  assert.equal(png.readUInt32BE(20), 256);
+  assert.ok(png.length < 64 * 1024, `logo.png is ${png.length} bytes`);
+  // Score, timer and pot on the dot-matrix display.
+  for (const id of ['my-score', 'timer', 'lobby-prize', 'lobby-countdown', 'res-dmd']) {
+    assert.match(html, new RegExp(`class="[^"]*\\bdmd\\b[^"]*" id="${id}"|id="${id}" class="[^"]*\\bdmd\\b`), `${id} is a DMD`);
+  }
+  assert.match(css, /\.dmd\s*{[^}]*mask-image/);
+  // Countdown ring is gone; the lane with a ball and a drain replaces it.
+  assert.doesNotMatch(html, /ring-fill|ring-wrap|confetti/);
+  assert.doesNotMatch(js, /confetti|ring-fill/);
+  assert.match(html, /id="lane"/);
+  assert.match(html, /id="ball"/);
+  assert.equal((html.match(/<i><\/i>/g) ?? []).length, 10, 'ten lane lamps');
+  assert.match(js, /paintLane/);
+  // Wrong answer lights TILT; right answer is a bumper flash and the score racks up.
+  assert.match(html, /id="tilt-lamp"[^>]*>TILT</);
+  assert.match(js, /tilt\(true\)/);
+  assert.match(js, /score-rack/);
+  assert.match(css, /\.opt\.pop\s*{\s*animation:\s*bumper/);
+  // Winner gets HIGH SCORE and a lit REPLAY lamp instead of confetti.
+  assert.match(js, /'HIGH SCORE' : 'GAME OVER'/);
+  assert.match(html, /id="replay-lamp"[^>]*>REPLAY</);
+  // Motion stays optional: reduced motion kills animation and the shake is skipped in JS.
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*{\s*\*, \*::before, \*::after { animation: none !important; transition: none !important; }/);
+  assert.match(js, /if \(!reduceMotion\) {[^}]*classList\.add\('shake'\)/);
+});
+
+test('Mini App: every text file in public/ carries the copyright line', () => {
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(pub, f), 'utf8');
+    assert.match(text.split('\n')[0], /Copyright \(c\) 2026 Jamie Vargas\. All rights reserved\./, f);
+  }
 });

@@ -308,7 +308,7 @@ export function revealFooter(q, correctCount, extra) {
 
 export function resultText(g, s, standings, awards, note) {
   const rows = standings.slice(0, 10).map((r, i) => `${i + 1}. ${at(r.username)}: ${r.score}/${g.playedCount ?? g.questionCount} · ${(r.totalMs / 1000).toFixed(2)}s`);
-  const lines = [`<b>Game #${g.id}: results</b>`, ...rows, ''];
+  const lines = [`<b>FINAL SCORE · Game #${g.id}</b>`, ...rows, ''];
   if (awards.length) {
     lines.push('<b>Winners</b>', ...awards.map((a) => `${at(a.username)}: ${money(a.amountMicro, s.token)}`));
     if (note) lines.push(note);

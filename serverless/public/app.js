@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Mini App client. Talks to tgcloud endpoints with Telegram.WebApp.Serverless.call (it sends the
-// signed init data). The server owns all timing and scoring; this just polls, taps and dresses it up.
+// signed init data). The server owns all timing and scoring; this just polls, taps and dresses it up
+// as a pinball machine: DMD score and timer, a lane that drains, a TILT lamp, a bumper flash.
 (function () {
   'use strict';
   var tg = window.Telegram && window.Telegram.WebApp;
   var Sound = window.TiltSound || { enabled: function () { return false; }, setEnabled: function () { return false; }, unlock: function () {}, play: function () {} };
   var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-  var RING = 175.93; // 2 * PI * r (r = 28 in index.html)
+  var LAMPS = 10; // lane lamps in index.html
   var SCREENS = ['status', 'lobby', 'play', 'results'];
-  var BG = '#0b0b12';
+  var BG = '#07060b';
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
   var receivedAt = 0;
@@ -18,6 +19,9 @@
   var revealedKey = '';
   var tickedSec = 0;
   var celebrated = '';
+  var scoreShown = null; // { game, score } last painted on the DMD, for the rack-up
+  var rackTimer = null;
+  var tiltTimer = null;
   var brandShown = '';
   var startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -137,9 +141,57 @@
     return Math.max(0, g.msLeft - (Date.now() - receivedAt));
   }
 
-  function paintRing(fraction, secs) {
-    $('ring-fill').style.strokeDashoffset = (RING * (1 - Math.max(0, Math.min(1, fraction)))).toFixed(2);
-    $('ring-wrap').classList.toggle('low', secs > 0 && secs <= 3);
+  // Time left as a pinball lane: lamps go dark one by one while the ball rolls toward the drain,
+  // and at zero it drops in.
+  function paintLane(fraction, secs) {
+    var f = Math.max(0, Math.min(1, fraction));
+    var lane = $('lane');
+    var lamps = lane.querySelectorAll('.lane-lamps i');
+    var lit = Math.ceil(f * LAMPS);
+    for (var i = 0; i < lamps.length; i++) lamps[i].classList.toggle('lit', i < lit);
+    var track = Math.max(0, lane.clientWidth - 88); // lane minus drain, padding and the ball
+    $('ball').style.setProperty('--x', ((1 - f) * track).toFixed(1) + 'px');
+    var low = secs > 0 && secs <= 3;
+    lane.classList.toggle('low', low);
+    $('timer-panel').classList.toggle('low', low);
+    lane.classList.toggle('drained', f <= 0);
+  }
+
+  // Score on the DMD. A rise in the same game racks up one point at a time with a "+N" float.
+  function paintScore(g) {
+    var el = $('my-score');
+    var score = g ? Number(g.myScore) || 0 : 0;
+    var game = g ? String(g.id) : '';
+    var prev = scoreShown;
+    if (prev && prev.game === game && prev.score === score) return;
+    scoreShown = { game: game, score: score };
+    if (!prev || prev.game !== game || score < prev.score || reduceMotion) {
+      clearInterval(rackTimer);
+      el.textContent = String(score);
+      return;
+    }
+    var rack = $('score-rack');
+    rack.textContent = '+' + (score - prev.score);
+    rack.classList.remove('go'); void rack.offsetWidth; rack.classList.add('go');
+    var box = el.parentNode;
+    box.classList.remove('rack-on'); void box.offsetWidth; box.classList.add('rack-on');
+    var n = prev.score;
+    clearInterval(rackTimer);
+    rackTimer = setInterval(function () {
+      n++;
+      el.textContent = String(n);
+      if (n >= score) clearInterval(rackTimer);
+    }, 140);
+  }
+
+  // Wrong answer: the TILT lamp lights (and blinks, with a small shake, when motion is fine).
+  function tilt(on) {
+    clearTimeout(tiltTimer);
+    $('tilt-lamp').classList.toggle('on', on);
+    document.body.classList.remove('shake');
+    if (!on) return;
+    if (!reduceMotion) { void document.body.offsetWidth; document.body.classList.add('shake'); }
+    tiltTimer = setTimeout(function () { tilt(false); }, 2200);
   }
 
   function tick() {
@@ -149,7 +201,7 @@
       var left = msLeftNow();
       var secs = Math.ceil(left / 1000);
       $('timer').textContent = String(secs);
-      paintRing(left / g.timerMs, secs);
+      paintLane(left / g.timerMs, secs);
       // Soft tick on each of the last 3 seconds (only while the question is still open).
       if (secs >= 1 && secs <= 3 && secs !== tickedSec) { tickedSec = secs; Sound.play('tick'); }
       if (left <= 0) lockOptions();
@@ -213,7 +265,10 @@
     var mine = r.mine;
     var title = $('res-title');
     var sub = $('res-sub');
-    title.classList.toggle('win', !!(mine && mine.won));
+    var won = !!(mine && mine.won);
+    title.classList.toggle('win', won);
+    $('res-board').classList.toggle('high', won);
+    $('res-dmd').textContent = won ? 'HIGH SCORE' : 'GAME OVER';
     $('res-eyebrow').textContent = 'Game #' + g.id + ' is over';
     if (mine && mine.won) {
       title.textContent = 'You won ' + mine.amount;
@@ -245,27 +300,7 @@
       celebrated = String(g.id);
       haptic('success');
       Sound.play('win');
-      confetti();
     }
-  }
-
-  function confetti() {
-    if (reduceMotion) return;
-    var box = $('confetti');
-    box.innerHTML = '';
-    var colors = ['#ffc53d', '#22c55e', '#f5f5f7', '#ff8a3d', '#a78bfa'];
-    for (var i = 0; i < 70; i++) {
-      var p = document.createElement('i');
-      p.style.left = (Math.random() * 100).toFixed(1) + '%';
-      p.style.background = colors[i % colors.length];
-      p.style.setProperty('--delay', (Math.random() * 0.6).toFixed(2) + 's');
-      p.style.setProperty('--d', (2.2 + Math.random() * 1.6).toFixed(2) + 's');
-      p.style.setProperty('--dx', ((Math.random() - 0.5) * 160).toFixed(0) + 'px');
-      p.style.setProperty('--r', ((Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540)).toFixed(0) + 'deg');
-      if (i % 3 === 0) { p.style.width = '10px'; p.style.height = '10px'; p.style.borderRadius = '50%'; }
-      box.appendChild(p);
-    }
-    setTimeout(function () { box.innerHTML = ''; }, 4500);
   }
 
   function render() {
@@ -292,7 +327,7 @@
     }
     $('free-line').textContent = s.freeLine || '';
     var g = s.game;
-    $('my-score').textContent = g ? String(g.myScore) : '0';
+    paintScore(g);
     // Lobby and results carry their own sponsor credit; the footer covers the rest.
     var ownCredit = g && (g.status === 'lobby' || g.status === 'finished');
     $('sponsor-line').textContent = g && g.sponsor && !ownCredit ? 'Sponsored by ' + g.sponsor + '. Say thanks.' : '';
@@ -336,10 +371,10 @@
       });
       $('feedback').textContent = '';
       $('feedback').className = 'feedback';
+      tilt(false);
     }
     var reveal = g.phase === 'reveal';
     var btns = $('options').querySelectorAll('button');
-    var mineBtn = null;
     var rightBtn = null;
     for (var i = 0; i < btns.length; i++) {
       var b = btns[i];
@@ -351,16 +386,15 @@
       b.classList.toggle('wrong', !!g.reveal && picked && !right);
       b.disabled = g.phase !== 'question' || g.myAnswer !== null || sending;
       setTag(b, reveal ? (right ? (picked ? 'You got it' : 'Answer') : (picked ? 'Your pick' : '')) : (picked ? 'Locked in' : ''));
-      if (picked) mineBtn = b;
       if (right) rightBtn = b;
     }
     $('options').classList.toggle('locked', g.myAnswer !== null || g.phase !== 'question');
     if (reveal) {
       $('timer').textContent = '0';
-      paintRing(0, 0);
+      paintLane(0, 0);
       var verdict = g.myAnswer === null ? 'slow' : (g.reveal && g.reveal.answer === g.myAnswer ? 'good' : 'bad');
       var fb = $('feedback');
-      fb.textContent = verdict === 'slow' ? 'Too slow. It happens.' : (verdict === 'good' ? 'Correct. Big brain.' : 'Wrong. Shake it off.');
+      fb.textContent = verdict === 'slow' ? 'Drained. Too slow, it happens.' : (verdict === 'good' ? 'Bumper hit. Big brain.' : 'TILT. Shake it off.');
       fb.className = 'feedback' + (verdict === 'good' ? ' good' : verdict === 'bad' ? ' bad' : '');
       if (revealedKey !== key) {
         revealedKey = key;
@@ -369,8 +403,8 @@
           flash('good');
           Sound.play('correct');
         } else if (verdict === 'bad') {
-          if (mineBtn && !reduceMotion) mineBtn.classList.add('shake');
           flash('bad');
+          tilt(true);
           Sound.play('wrong');
         }
       }
@@ -382,6 +416,7 @@
     if (sending) return;
     sending = true;
     haptic('tap');
+    Sound.play('flipper');
     // First tap counts: lock everything and show the pick right away.
     if (btn) { btn.classList.add('picked'); setTag(btn, 'Locked in'); }
     lockOptions();

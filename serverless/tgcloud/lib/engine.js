@@ -388,7 +388,7 @@ export async function startGame(deps, gameId) {
   const head = g.kind === 'paid'
     ? T.paidStartText(fresh, s, players.length)
     : `<b>Game #${g.id} is live.</b> ${players.length} players. ${T.winModeLine(fresh)}`;
-  await send(deps, g.chatId, `${head}\nFirst question in ${lead}s.${s.mode === 'miniapp' ? ' Tap Play now.' : ''}`, extra);
+  await send(deps, g.chatId, `${head}\nBall 1 launches in ${lead}s.${s.mode === 'miniapp' ? ' Tap Play now.' : ''}`, extra);
   await deps.tasks.enqueue('openQuestion', { gameId: g.id, q: 0 }, { delay: lead });
   return true;
 }
