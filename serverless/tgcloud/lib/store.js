@@ -47,6 +47,14 @@ export const store = {
     await kv.set('last_finished', ref);
   },
 
+  // ---- questions a group already got, per topic (kv), so rounds do not repeat until a topic runs out
+  async getSeenQuestions(chatId, topic) {
+    return (await kv.get(`seen:${chatId}:${topic}`, { consistent: true })) ?? [];
+  },
+  async setSeenQuestions(chatId, topic, ids) {
+    await kv.set(`seen:${chatId}:${topic}`, ids);
+  },
+
   // ---- helper cooldowns (kv with ttl: survives restarts, expires on its own)
   async cooldownActive(key) {
     return (await kv.get(key)) !== null;

@@ -76,6 +76,7 @@ Check health any time: `npx tgcloud status`, `npx tgcloud tasks` (queue + the `s
 - **One seat per Telegram account.** Accounts with an id above `newAccountIdCutoff` (default 8,000,000,000) are treated as too new. Tune with `/set newcutoff N`, `0` turns it off.
 - **10 seconds per question**, timed on the server. First tap counts.
 - **Results post** lists the leaderboard, winners with amounts, and the sponsor. Admins get the payout line by DM. After `/markpaid` (or a forwarded vault payout confirmation), the bot posts winners, amounts and the sponsor in the group.
+- **No repeats:** each game group keeps, per topic, the question ids it already got (kv `seen:<chat>:<topic>`). Rounds (free and sponsored) take unused questions first. When a topic runs out, the leftovers come first and that topic's list starts over.
 - **Crash:** a running game that stops moving for 90 s is failed by the every-minute `sweep`. The sponsor gets a full refund line and an invite to run it again.
 
 ### Free rounds
@@ -117,15 +118,29 @@ tgcloud/
     helper.js          confused player helper (intent scoring, guardrails)
     store.js, deps.js  the only modules that touch the sdk
     scoring.js prizes.js money.js tipParser.js accounts.js sponsorSetup.js questions.js texts.js config.js
-    questionBank.js    generated from ../data/questions.json: npm run bank
+    questionBank.js    generated from data/questions.json: npm run bank
+data/questions.json    the serverless bank (append only: ids are position + 1). The live bot keeps ../data.
+review/                drafted questions waiting for review (not live)
+scripts/               build-bank, generate-questions (Groq drafts), merge-questions
 public/                Mini App (static, no build)
 tests/                 node:test, no npm deps: npm test
 ```
 
 ## Tests
 ```bash
-npm test     # node --test, 123 tests: scoring, splits + floor, top 3, ties, no-cut prize, parser (exact Cwallet string, #note), full engine runs on an in-memory store (sponsor interview, admin online check, Start button, free rounds and pot rollover), copy and module rules, helper intents, cooldowns and toggle, pot flow, feedback
+npm test     # node --test, 134 tests: scoring, splits + floor, top 3, ties, no-cut prize, parser (exact Cwallet string, #note), full engine runs on an in-memory store (sponsor interview, admin online check, Start button, free rounds and pot rollover), copy and module rules, helper intents, cooldowns and toggle, pot flow, feedback, no-repeat picking, review drafts
 ```
+
+## Growing the question bank
+Drafts never go live on their own.
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/generate-questions.mjs --target 50   # or GROQ_API_KEY=... ; tops each topic up to 50, resumable
+# skim review/new-questions.md (answer in bold), then:
+node scripts/merge-questions.mjs --drop 12,40            # dry run
+node scripts/merge-questions.mjs --drop 12,40 --write    # append to data/questions.json, regenerate questionBank.js
+npm test && tgcloud push
+```
+Drafts are checked for shape, emojis, "all/none of the above", duplicates against the bank, a repeated answer within a topic, and a blind answer check by a second model.
 
 ## Not ported yet
 - **Degens Against Decency.** Left for a follow-up; it's its own game loop (hands, judge, timers) and would double this PR.

@@ -11,7 +11,7 @@ import { seatCheck } from './accounts.js';
 import { BRAND_NAME } from './brand.js';
 import { SPONSOR_OPTIONS, mergeSettings } from './config.js';
 import { eliminationAwards, topNAwards, topScoreAwards } from './prizes.js';
-import { pickQuestionIds, questionById, topicLabel } from './questions.js';
+import { GENERAL, pickFreshQuestionIds, questionById, topicLabel } from './questions.js';
 import { answerGate, computeStandings, eliminationStep } from './scoring.js';
 import { amountError, applyChoice, defaultSetup, effectiveQuestionCount, payOf, preview, sponsorTopics } from './sponsorSetup.js';
 import * as T from './texts.js';
@@ -483,7 +483,15 @@ export async function startGame(deps, gameId) {
   const g = await deps.store.getGame(gameId);
   if (!g) return false;
   const from = 'lobby';
-  const ids = pickQuestionIds(g.topic, g.questionCount, deps.rand);
+  const topicKey = String(g.topic ?? GENERAL).trim().toLowerCase() || GENERAL;
+  let seen = [];
+  try {
+    seen = await deps.store.getSeenQuestions(g.chatId, topicKey);
+  } catch {
+    seen = [];
+  }
+  const picked = pickFreshQuestionIds(topicKey, g.questionCount, seen, deps.rand);
+  const ids = picked.ids;
   if (!ids.length) {
     await failGame(deps, g.id, 'no questions');
     return false;
@@ -492,6 +500,11 @@ export async function startGame(deps, gameId) {
   const potPatch = g.kind === 'pot' ? { prizeMicro: Math.max(0, await deps.store.getPot({ consistent: true })) } : {};
   const ok = await deps.store.updateGame(g.id, { status: 'running', questionIds: ids, questionCount: ids.length, currentQ: -1, phase: 'lead', mode: s.mode, ...potPatch }, { status: from });
   if (!ok) return false;
+  try {
+    await deps.store.setSeenQuestions(g.chatId, topicKey, picked.seen);
+  } catch {
+    // A missed save only means a possible repeat later; the round still runs.
+  }
   const players = await deps.store.listPlayers(g.id);
   const fresh = await deps.store.getGame(g.id);
   const lead = LEAD_SECONDS[s.mode] ?? 3;

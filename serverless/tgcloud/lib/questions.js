@@ -60,6 +60,27 @@ export function pickQuestionIds(topic, count, rand = defaultRand, bank = QUESTIO
   return shuffled(topicQuestions(topic, bank), rand).slice(0, Math.max(0, count)).map((q) => q.id);
 }
 
+/**
+ * Pick up to `count` ids for a topic, unused ones first. `seen` is the ids this group already got for
+ * the topic. When too few unused ones are left, the topic starts over: the leftovers come first and
+ * the rest come from a fresh pass that skips them. Returns { ids, seen } with the seen list to save.
+ */
+export function pickFreshQuestionIds(topic, count, seen = [], rand = defaultRand, bank = QUESTION_BANK) {
+  const want = Math.max(0, count);
+  const pool = topicQuestions(topic, bank).map((q) => q.id);
+  const inPool = new Set(pool);
+  const seenSet = new Set((Array.isArray(seen) ? seen : []).map(Number).filter((id) => inPool.has(id)));
+  const unused = shuffled(pool.filter((id) => !seenSet.has(id)), rand);
+  if (unused.length >= want) {
+    const ids = unused.slice(0, want);
+    return { ids, seen: [...seenSet, ...ids] };
+  }
+  const first = unused;
+  const taken = new Set(first);
+  const rest = shuffled(pool.filter((id) => !taken.has(id)), rand).slice(0, want - first.length);
+  return { ids: [...first, ...rest], seen: rest.slice() };
+}
+
 const BY_ID = new Map(QUESTION_BANK.map((q) => [q.id, q]));
 export function questionById(id) {
   return BY_ID.get(Number(id)) ?? null;

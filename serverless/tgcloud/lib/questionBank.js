@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
-// GENERATED from data/questions.json by serverless/scripts/build-bank.mjs. Edit the JSON, then regenerate.
+// GENERATED from serverless/data/questions.json by serverless/scripts/build-bank.mjs. Edit the JSON, then regenerate.
 export const QUESTION_BANK = [
  {
   "id": 1,

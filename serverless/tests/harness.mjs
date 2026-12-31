@@ -29,6 +29,8 @@ export function memStore(clock) {
     },
     async getUser(id) { return clone(st.users.get(id) ?? null); },
     async getUserByUsername(n) { return clone([...st.users.values()].find((u) => u.username === String(n).replace(/^@/, '').toLowerCase()) ?? null); },
+    async getSeenQuestions(chatId, topic) { return clone((st.seen ??= new Map()).get(`${chatId}:${topic}`) ?? []); },
+    async setSeenQuestions(chatId, topic, ids) { (st.seen ??= new Map()).set(`${chatId}:${topic}`, clone(ids)); },
     async getPot() { return st.pot ?? 0; },
     async addPot(d) { st.pot = (st.pot ?? 0) + d; return st.pot; },
     async saveFeedback(e) { (st.feedback ??= []).push(clone(e)); },

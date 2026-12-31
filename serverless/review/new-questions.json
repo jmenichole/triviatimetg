@@ -1,0 +1,6518 @@
+{
+ "note": "Drafts for review. Not live. Set \"approved\": false on any you do not want (or pass --drop to the merge script), then run: node scripts/merge-questions.mjs --write",
+ "questions": [
+  {
+   "rid": 1,
+   "category": "Math",
+   "q": "What is the value of π (pi) rounded to two decimal places?",
+   "options": [
+    "3.15",
+    "3.14",
+    "3.13",
+    "3.12"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 2,
+   "category": "Science",
+   "q": "What is the most abundant gas in Earth's atmosphere?",
+   "options": [
+    "Carbon Dioxide",
+    "Nitrogen",
+    "Argon",
+    "Oxygen"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 3,
+   "category": "Geography",
+   "q": "What is the smallest independent country by area?",
+   "options": [
+    "Monaco",
+    "Vatican City",
+    "Nauru",
+    "San Marino"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 4,
+   "category": "Science",
+   "q": "Which particle carries a negative electric charge?",
+   "options": [
+    "Neutron",
+    "Proton",
+    "Electron",
+    "Positron"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 5,
+   "category": "Science",
+   "q": "What phenomenon causes the sky to appear blue?",
+   "options": [
+    "Rayleigh scattering",
+    "Absorption",
+    "Refraction",
+    "Diffraction"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 6,
+   "category": "Science",
+   "q": "Which law states that the pressure of a gas is inversely proportional to its volume at constant temperature?",
+   "options": [
+    "Charles's law",
+    "Avogadro's law",
+    "Gay-Lussac's law",
+    "Boyle's law"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 7,
+   "category": "Math",
+   "q": "What is the perimeter of a square with side length 4 cm?",
+   "options": [
+    "20 cm",
+    "12 cm",
+    "8 cm",
+    "16 cm"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 8,
+   "category": "Geography",
+   "q": "Which river is the longest that lies wholly within Europe?",
+   "options": [
+    "Danube",
+    "Dnieper",
+    "Rhine",
+    "Volga"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 9,
+   "category": "Geography",
+   "q": "What is the largest island in the Mediterranean Sea?",
+   "options": [
+    "Sicily",
+    "Cyprus",
+    "Crete",
+    "Sardinia"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 10,
+   "category": "Geography",
+   "q": "Which city is nicknamed the \"City of a Hundred Spires\"?",
+   "options": [
+    "Warsaw",
+    "Budapest",
+    "Prague",
+    "Vienna"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 11,
+   "category": "Geography",
+   "q": "Which nation's flag features a prominent maple leaf?",
+   "options": [
+    "United Kingdom",
+    "Canada",
+    "Australia",
+    "New Zealand"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 12,
+   "category": "Geography",
+   "q": "What is the capital city of Kenya?",
+   "options": [
+    "Addis Ababa",
+    "Nairobi",
+    "Kampala",
+    "Dar es Salaam"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 13,
+   "category": "Geography",
+   "q": "Which African nation is completely landlocked by South Africa?",
+   "options": [
+    "Lesotho",
+    "Eswatini",
+    "Botswana",
+    "Namibia"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 14,
+   "category": "Geography",
+   "q": "What is the highest waterfall by total drop in the world?",
+   "options": [
+    "Yosemite Falls",
+    "Niagara Falls",
+    "Angel Falls",
+    "Victoria Falls"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 15,
+   "category": "Geography",
+   "q": "Which sea is the saltiest natural body of water on Earth?",
+   "options": [
+    "Red Sea",
+    "Black Sea",
+    "Caspian Sea",
+    "Dead Sea"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 16,
+   "category": "Geography",
+   "q": "On which continent is the country of Kazakhstan primarily located?",
+   "options": [
+    "South America",
+    "Europe",
+    "Asia",
+    "Africa"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 17,
+   "category": "Geography",
+   "q": "Which country is home to the ancient city of Petra?",
+   "options": [
+    "Egypt",
+    "Lebanon",
+    "Jordan",
+    "Syria"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 18,
+   "category": "Geography",
+   "q": "What is the capital of Mongolia?",
+   "options": [
+    "Tashkent",
+    "Bishkek",
+    "Astana",
+    "Ulaanbaatar"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 19,
+   "category": "Geography",
+   "q": "Which river forms part of the border between the United States and Mexico?",
+   "options": [
+    "Rio Grande",
+    "Columbia River",
+    "Colorado River",
+    "Mississippi River"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 20,
+   "category": "Geography",
+   "q": "What is the capital of Iceland?",
+   "options": [
+    "Helsinki",
+    "Reykjavik",
+    "Oslo",
+    "Copenhagen"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 21,
+   "category": "Geography",
+   "q": "Which European capital city lies on the River Danube?",
+   "options": [
+    "Warsaw",
+    "Prague",
+    "Budapest",
+    "Vienna"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 22,
+   "category": "Geography",
+   "q": "Which mountain range separates Europe from Asia?",
+   "options": [
+    "Andes",
+    "Ural Mountains",
+    "Rocky Mountains",
+    "Alps"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 23,
+   "category": "Geography",
+   "q": "What is the deepest point in the world's oceans?",
+   "options": [
+    "Kermadec Trench",
+    "Tonga Trench",
+    "Mariana Trench",
+    "Philippine Trench"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 24,
+   "category": "Geography",
+   "q": "Which country's flag features a red circle on a white background?",
+   "options": [
+    "Turkey",
+    "Japan",
+    "South Korea",
+    "Bangladesh"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 25,
+   "category": "Geography",
+   "q": "Which US state has the most islands?",
+   "options": [
+    "Maine",
+    "Florida",
+    "Hawaii",
+    "Alaska"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 26,
+   "category": "Geography",
+   "q": "What is the capital of Bhutan?",
+   "options": [
+    "Kathmandu",
+    "Colombo",
+    "Dhaka",
+    "Thimphu"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 27,
+   "category": "Geography",
+   "q": "Which desert covers the largest area in the United States?",
+   "options": [
+    "Mojave Desert",
+    "Great Basin Desert",
+    "Sonoran Desert",
+    "Chihuahuan Desert"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 28,
+   "category": "Geography",
+   "q": "Which country is the world's leading producer of coffee by volume?",
+   "options": [
+    "Brazil",
+    "Ethiopia",
+    "Vietnam",
+    "Colombia"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 29,
+   "category": "Geography",
+   "q": "Which city is the capital of the US state of New Mexico?",
+   "options": [
+    "Roswell",
+    "Albuquerque",
+    "Las Cruces",
+    "Santa Fe"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 30,
+   "category": "Geography",
+   "q": "Which European country has the longest coastline?",
+   "options": [
+    "Greece",
+    "Norway",
+    "Italy",
+    "Portugal"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 31,
+   "category": "Geography",
+   "q": "What is the largest lake entirely within Africa?",
+   "options": [
+    "Lake Chad",
+    "Lake Victoria",
+    "Lake Tanganyika",
+    "Lake Malawi"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 32,
+   "category": "Geography",
+   "q": "Which river flows through the Grand Canyon?",
+   "options": [
+    "Mississippi River",
+    "Colorado River",
+    "Rio Grande",
+    "Columbia River"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 33,
+   "category": "Geography",
+   "q": "What is the capital city of Portugal?",
+   "options": [
+    "Lisbon",
+    "Porto",
+    "Braga",
+    "Coimbra"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 34,
+   "category": "Geography",
+   "q": "Which African nation has the longest coastline?",
+   "options": [
+    "Somalia",
+    "Nigeria",
+    "South Africa",
+    "Egypt"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 35,
+   "category": "Geography",
+   "q": "Which lake is the deepest in the world?",
+   "options": [
+    "Lake Victoria",
+    "Lake Superior",
+    "Lake Tanganyika",
+    "Lake Baikal"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 36,
+   "category": "Geography",
+   "q": "What is the highest capital city above sea level?",
+   "options": [
+    "Addis Ababa",
+    "Bogotá",
+    "Kathmandu",
+    "La Paz"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 37,
+   "category": "Geography",
+   "q": "What is the name of the desert that covers most of northern China and southern Mongolia?",
+   "options": [
+    "Kalahari",
+    "Taklamakan",
+    "Sahara",
+    "Gobi"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 38,
+   "category": "Geography",
+   "q": "Which country shares the longest land border with Brazil?",
+   "options": [
+    "Peru",
+    "Argentina",
+    "Colombia",
+    "Bolivia"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 39,
+   "category": "Geography",
+   "q": "What is the capital city of Nepal?",
+   "options": [
+    "Biratnagar",
+    "Pokhara",
+    "Lalitpur",
+    "Kathmandu"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 40,
+   "category": "Geography",
+   "q": "Which U.S. state contains the geographic center of the contiguous United States?",
+   "options": [
+    "Nebraska",
+    "Kansas",
+    "Oklahoma",
+    "South Dakota"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 41,
+   "category": "Geography",
+   "q": "What is the largest lake by surface area in South America?",
+   "options": [
+    "Lake Poopó",
+    "Lake Titicaca",
+    "Lake Valencia",
+    "Lake Maracaibo"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 42,
+   "category": "Geography",
+   "q": "Which city is the capital of the Indian state of West Bengal?",
+   "options": [
+    "Chennai",
+    "Delhi",
+    "Bangalore",
+    "Kolkata"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 43,
+   "category": "Geography",
+   "q": "Which country has the most time zones including its overseas territories?",
+   "options": [
+    "United States",
+    "Australia",
+    "France",
+    "Russia"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 44,
+   "category": "Geography",
+   "q": "Which African country has the highest population?",
+   "options": [
+    "Egypt",
+    "Ethiopia",
+    "South Africa",
+    "Nigeria"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 45,
+   "category": "Geography",
+   "q": "Which U.S. state contains the Great Salt Lake?",
+   "options": [
+    "Arizona",
+    "Utah",
+    "Colorado",
+    "Nevada"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 46,
+   "category": "Science",
+   "q": "Which part of the cell contains the genetic material?",
+   "options": [
+    "Ribosome",
+    "Nucleus",
+    "Golgi apparatus",
+    "Mitochondria"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 47,
+   "category": "Science",
+   "q": "What type of bond involves the sharing of electron pairs between atoms?",
+   "options": [
+    "Metallic bond",
+    "Ionic bond",
+    "Hydrogen bond",
+    "Covalent bond"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 48,
+   "category": "Science",
+   "q": "Which element is essential for the production of hemoglobin?",
+   "options": [
+    "Iron",
+    "Sodium",
+    "Calcium",
+    "Potassium"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 49,
+   "category": "Science",
+   "q": "What phenomenon occurs when light bends around an obstacle?",
+   "options": [
+    "Refraction",
+    "Diffraction",
+    "Dispersion",
+    "Reflection"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 50,
+   "category": "Science",
+   "q": "Which planet has the longest day relative to its year?",
+   "options": [
+    "Venus",
+    "Mars",
+    "Jupiter",
+    "Mercury"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 51,
+   "category": "Science",
+   "q": "What is the most abundant element in the Earth's crust?",
+   "options": [
+    "Silicon",
+    "Aluminium",
+    "Oxygen",
+    "Iron"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 52,
+   "category": "Science",
+   "q": "Which organelle is known as the \"powerhouse of the cell\"?",
+   "options": [
+    "Mitochondrion",
+    "Endoplasmic reticulum",
+    "Chloroplast",
+    "Lysosome"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 53,
+   "category": "Science",
+   "q": "What is the name of the force that opposes the motion of two surfaces in contact?",
+   "options": [
+    "Magnetism",
+    "Friction",
+    "Gravity",
+    "Tension"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 54,
+   "category": "Science",
+   "q": "Which particle in an atom has no electric charge?",
+   "options": [
+    "Electron",
+    "Positron",
+    "Proton",
+    "Neutron"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 55,
+   "category": "Science",
+   "q": "What is the term for a solid turning directly into a gas?",
+   "options": [
+    "Melting",
+    "Condensation",
+    "Deposition",
+    "Sublimation"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 56,
+   "category": "Science",
+   "q": "Which scientist is credited with the discovery of penicillin?",
+   "options": [
+    "Louis Pasteur",
+    "Marie Curie",
+    "Alexander Fleming",
+    "Robert Koch"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 57,
+   "category": "Science",
+   "q": "What is the primary source of energy for the Sun?",
+   "options": [
+    "Chemical combustion",
+    "Nuclear fission",
+    "Nuclear fusion",
+    "Geothermal heat"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 58,
+   "category": "Science",
+   "q": "Which layer of the Earth lies directly below the crust?",
+   "options": [
+    "Outer core",
+    "Lithosphere",
+    "Inner core",
+    "Mantle"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 59,
+   "category": "Science",
+   "q": "What is the unit of electrical resistance?",
+   "options": [
+    "Ohm",
+    "Volt",
+    "Watt",
+    "Ampere"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 60,
+   "category": "Science",
+   "q": "Which type of electromagnetic radiation has the shortest wavelength?",
+   "options": [
+    "Ultraviolet",
+    "Infrared",
+    "X-rays",
+    "Radio waves"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 61,
+   "category": "Science",
+   "q": "What is the common name for the chemical compound NaCl?",
+   "options": [
+    "Table salt",
+    "Sugar",
+    "Baking soda",
+    "Vinegar"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 62,
+   "category": "Science",
+   "q": "Which organ in the human body produces insulin?",
+   "options": [
+    "Pancreas",
+    "Spleen",
+    "Kidney",
+    "Liver"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 63,
+   "category": "Science",
+   "q": "What is the name of the process by which a liquid becomes a solid?",
+   "options": [
+    "Condensation",
+    "Boiling",
+    "Freezing",
+    "Evaporation"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 64,
+   "category": "Science",
+   "q": "What is the term for a molecule that speeds up a chemical reaction without being consumed?",
+   "options": [
+    "Inhibitor",
+    "Catalyst",
+    "Substrate",
+    "Reactant"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 65,
+   "category": "Science",
+   "q": "Which fundamental force has an infinite range and is always attractive?",
+   "options": [
+    "Weak nuclear force",
+    "Electromagnetic force",
+    "Gravitational force",
+    "Strong nuclear force"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 66,
+   "category": "Science",
+   "q": "What is the most common isotope of hydrogen?",
+   "options": [
+    "Protium",
+    "Tritium",
+    "Deuterium",
+    "Helium-3"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 67,
+   "category": "Science",
+   "q": "Which part of the eye controls the amount of light entering?",
+   "options": [
+    "Retina",
+    "Cornea",
+    "Iris",
+    "Lens"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 68,
+   "category": "Science",
+   "q": "What is the scientific name for the study of insects?",
+   "options": [
+    "Herpetology",
+    "Ornithology",
+    "Ichthyology",
+    "Entomology"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 69,
+   "category": "Science",
+   "q": "Which gas is used to fill balloons to make them float?",
+   "options": [
+    "Helium",
+    "Carbon dioxide",
+    "Nitrogen",
+    "Oxygen"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 70,
+   "category": "Science",
+   "q": "Which element is known for being the most efficient semiconductor material in solar cells?",
+   "options": [
+    "Copper indium gallium selenide",
+    "Gallium arsenide",
+    "Cadmium telluride",
+    "Silicon"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 71,
+   "category": "Science",
+   "q": "What is the name of the phenomenon where a moving object appears to change direction when observed from a rotating reference frame?",
+   "options": [
+    "Coriolis effect",
+    "Hall effect",
+    "Doppler shift",
+    "Zeeman effect"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 72,
+   "category": "Science",
+   "q": "Which part of the human brain is primarily responsible for regulating balance and coordination?",
+   "options": [
+    "Cerebellum",
+    "Medulla oblongata",
+    "Hypothalamus",
+    "Amygdala"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 73,
+   "category": "Science",
+   "q": "What type of electromagnetic wave has frequencies between 300 MHz and 3 GHz?",
+   "options": [
+    "Ultraviolet",
+    "X-ray",
+    "Microwave",
+    "Infrared"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 74,
+   "category": "Science",
+   "q": "Which mineral is the main source of aluminum?",
+   "options": [
+    "Bauxite",
+    "Gypsum",
+    "Calcite",
+    "Hematite"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 75,
+   "category": "Science",
+   "q": "What is the name of the process by which plants lose water vapor through small pores in their leaves?",
+   "options": [
+    "Capillary action",
+    "Transpiration",
+    "Diffusion",
+    "Osmosis"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 76,
+   "category": "Science",
+   "q": "Which scientist formulated the three laws of planetary motion?",
+   "options": [
+    "Isaac Newton",
+    "Galileo Galilei",
+    "Johannes Kepler",
+    "Tycho Brahe"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 77,
+   "category": "Science",
+   "q": "What is the term for a chemical reaction that absorbs heat from its surroundings?",
+   "options": [
+    "Spontaneous",
+    "Exothermic",
+    "Endothermic",
+    "Catalytic"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 78,
+   "category": "Science",
+   "q": "Which organ in the human body stores bile?",
+   "options": [
+    "Gallbladder",
+    "Spleen",
+    "Pancreas",
+    "Kidney"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 79,
+   "category": "Art",
+   "q": "Which Dutch painter is famous for cutting off his own ear?",
+   "options": [
+    "Johannes Vermeer",
+    "Piet Mondrian",
+    "Vincent van Gogh",
+    "Rembrandt"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 80,
+   "category": "Art",
+   "q": "What art movement is Salvador Dalí associated with?",
+   "options": [
+    "Cubism",
+    "Impressionism",
+    "Fauvism",
+    "Surrealism"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 81,
+   "category": "Art",
+   "q": "Which sculpture is known as the 'Thinker'?",
+   "options": [
+    "The Thinker by Auguste Rodin",
+    "The Kiss by Rodin",
+    "David by Michelangelo",
+    "Pieta by Michelangelo"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 82,
+   "category": "Art",
+   "q": "In which city is the Louvre Museum located?",
+   "options": [
+    "Rome",
+    "London",
+    "Paris",
+    "Berlin"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 83,
+   "category": "Art",
+   "q": "What technique involves applying pigment with small dots of color?",
+   "options": [
+    "Sfumato",
+    "Pointillism",
+    "Impressionism",
+    "Fresco"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 84,
+   "category": "Art",
+   "q": "Who painted the ceiling of the Sistine Chapel?",
+   "options": [
+    "Leonardo da Vinci",
+    "Michelangelo",
+    "Donatello",
+    "Raphael"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 85,
+   "category": "Art",
+   "q": "Which artist is known for the series of paintings titled 'Water Lilies'?",
+   "options": [
+    "Pablo Picasso",
+    "Henri Matisse",
+    "Edvard Munch",
+    "Claude Monet"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 86,
+   "category": "Art",
+   "q": "What is the term for a painting done on wet plaster?",
+   "options": [
+    "Oil",
+    "Tempera",
+    "Fresco",
+    "Gouache"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 87,
+   "category": "Art",
+   "q": "Which famous sculpture depicts a woman with no arms?",
+   "options": [
+    "The Dying Gaul",
+    "Venus de Milo",
+    "Laocoön and His Sons",
+    "Winged Victory of Samothrace"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 88,
+   "category": "Art",
+   "q": "What style of art is characterized by bright, non-naturalistic colors and bold brushwork?",
+   "options": [
+    "Rococo",
+    "Baroque",
+    "Expressionism",
+    "Impressionism"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 89,
+   "category": "Art",
+   "q": "Which Spanish artist is known for co-founding Cubism?",
+   "options": [
+    "Salvador Dalí",
+    "Pablo Picasso",
+    "Joan Miró",
+    "Francisco Goya"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 90,
+   "category": "Art",
+   "q": "What material is traditionally used for making a traditional Japanese ink painting?",
+   "options": [
+    "Rice paper",
+    "Watercolor paper",
+    "Canvas",
+    "Bamboo board"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 91,
+   "category": "Art",
+   "q": "Which 20th-century artist created the pop-art piece 'Campbell's Soup Cans'?",
+   "options": [
+    "Keith Haring",
+    "Andy Warhol",
+    "Jasper Johns",
+    "Roy Lichtenstein"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 92,
+   "category": "Art",
+   "q": "What term describes a painting technique that uses thin, transparent layers of paint?",
+   "options": [
+    "Glazing",
+    "Impasto",
+    "Alla prima",
+    "Scumbling"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 93,
+   "category": "Art",
+   "q": "Which French painter is associated with the Fauvist movement?",
+   "options": [
+    "Edouard Manet",
+    "Pierre-Auguste Renoir",
+    "Camille Pissarro",
+    "Henri Matisse"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 94,
+   "category": "Art",
+   "q": "The sculpture 'The Discobolus' represents an athlete in which sport?",
+   "options": [
+    "Discus throwing",
+    "Javelin throw",
+    "Wrestling",
+    "Running"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 95,
+   "category": "Art",
+   "q": "Which artist painted 'Girl with a Pearl Earring'?",
+   "options": [
+    "Gustav Klimt",
+    "Johannes Vermeer",
+    "Rembrandt",
+    "Caravaggio"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 96,
+   "category": "Art",
+   "q": "What is the name of the technique where paint is applied thickly so brushstrokes are visible?",
+   "options": [
+    "Sfumato",
+    "Chiaroscuro",
+    "Grisaille",
+    "Impasto"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 97,
+   "category": "Art",
+   "q": "Which museum houses the painting 'The Persistence of Memory' by Salvador Dalí?",
+   "options": [
+    "Tate Modern, London",
+    "National Gallery, Washington D.C.",
+    "Museum of Modern Art, New York",
+    "The Getty Center, Los Angeles"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 98,
+   "category": "Art",
+   "q": "Which Italian Renaissance artist painted 'The Birth of Venus'?",
+   "options": [
+    "Raphael",
+    "Sandro Botticelli",
+    "Titian",
+    "Leonardo da Vinci"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 99,
+   "category": "Art",
+   "q": "What is the primary pigment in the color 'cerulean blue' derived from?",
+   "options": [
+    "Iron",
+    "Manganese",
+    "Cobalt",
+    "Copper"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 100,
+   "category": "Art",
+   "q": "What term describes a painting done on a wood panel?",
+   "options": [
+    "Panel painting",
+    "Canvas painting",
+    "Fresco",
+    "Tempera"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 101,
+   "category": "Art",
+   "q": "Which sculptor created the famous work 'The Gates of Hell'?",
+   "options": [
+    "Donatello",
+    "Alberto Giacometti",
+    "Gian Lorenzo Bernini",
+    "Auguste Rodin"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 102,
+   "category": "Art",
+   "q": "What is the primary medium used in traditional Chinese landscape paintings?",
+   "options": [
+    "Tempera on wood",
+    "Oil paint",
+    "Acrylic on canvas",
+    "Watercolor on silk"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 103,
+   "category": "Art",
+   "q": "Which Dutch Golden Age painter is famous for his self-portraits and 'The Night Watch'?",
+   "options": [
+    "Johannes Vermeer",
+    "Frans Hals",
+    "Pieter Bruegel the Elder",
+    "Rembrandt van Rijn"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 104,
+   "category": "Art",
+   "q": "In which city can you find the Museum of Modern Art (MoMA)?",
+   "options": [
+    "London",
+    "Paris",
+    "Berlin",
+    "New York"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 105,
+   "category": "Art",
+   "q": "What is the name of the technique of applying pigment to wet plaster, used in frescoes?",
+   "options": [
+    "Buon fresco",
+    "Tempera",
+    "Fresco secco",
+    "Gouache"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 106,
+   "category": "Art",
+   "q": "Which Spanish painter is known for the work 'Las Meninas'?",
+   "options": [
+    "Francisco Goya",
+    "El Greco",
+    "Joaquín Sorolla",
+    "Diego Velázquez"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 107,
+   "category": "Art",
+   "q": "What artistic period follows the Renaissance and precedes the Baroque?",
+   "options": [
+    "Neoclassicism",
+    "Mannerism",
+    "Romanticism",
+    "Impressionism"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 108,
+   "category": "Art",
+   "q": "What medium did Jackson Pollock famously use in his drip paintings?",
+   "options": [
+    "Oil on canvas",
+    "Acrylic spray",
+    "Enamel on wood",
+    "Liquefied house paint"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 109,
+   "category": "Art",
+   "q": "Which 19th-century French painter is known for his paintings of ballet dancers?",
+   "options": [
+    "Edgar Degas",
+    "Claude Monet",
+    "Pierre-Auguste Renoir",
+    "Camille Pissarro"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 110,
+   "category": "Art",
+   "q": "What is the name of the large, mural-sized paintings by Diego Rivera that depict Mexican life?",
+   "options": [
+    "Murals",
+    "Cantigas",
+    "Frescos",
+    "Los Murales"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 111,
+   "category": "Art",
+   "q": "What term describes a work of art made from assembling various found objects?",
+   "options": [
+    "Assemblage",
+    "Fresco",
+    "Mosaic",
+    "Collage"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 112,
+   "category": "Art",
+   "q": "What is the primary pigment that gives the color 'ultramarine' its deep blue hue?",
+   "options": [
+    "Lapis lazuli",
+    "Azurite",
+    "Cobalt oxide",
+    "Prussian blue"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 113,
+   "category": "Art",
+   "q": "What style of architecture is characterized by pointed arches, ribbed vaults, and flying buttresses?",
+   "options": [
+    "Neoclassical",
+    "Baroque",
+    "Gothic",
+    "Renaissance"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 114,
+   "category": "Art",
+   "q": "Which American artist is known for large-scale, photorealistic paintings of the American West?",
+   "options": [
+    "John Singer Sargent",
+    "Thomas Kinkade",
+    "Andrew Wyeth",
+    "Frederic Remington"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 115,
+   "category": "Art",
+   "q": "What material is traditionally used for making a Japanese woodblock print?",
+   "options": [
+    "Paper",
+    "Linen",
+    "Silk",
+    "Canvas"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 116,
+   "category": "Art",
+   "q": "Which 20th-century artist is famous for the sculpture 'Bird in Space'?",
+   "options": [
+    "Alexander Calder",
+    "Alberto Giacometti",
+    "Henry Moore",
+    "Constantin Brâncuși"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 117,
+   "category": "Art",
+   "q": "What is the term for a painting executed on a wall or ceiling, often religious in theme?",
+   "options": [
+    "Mural",
+    "Altarpiece",
+    "Triptych",
+    "Fresco"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 118,
+   "category": "Art",
+   "q": "What is the name of the technique used by artists to create the illusion of depth by using converging lines?",
+   "options": [
+    "Linear perspective",
+    "Atmospheric perspective",
+    "Sfumato",
+    "Chiaroscuro"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 119,
+   "category": "Art",
+   "q": "Which Italian painter is famous for the ceiling fresco 'The School of Athens'?",
+   "options": [
+    "Raphael",
+    "Titian",
+    "Caravaggio",
+    "Michelangelo"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 120,
+   "category": "Art",
+   "q": "What material is traditionally used for the surface of a traditional African mask?",
+   "options": [
+    "Bronze",
+    "Papyrus",
+    "Canvas",
+    "Wood"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 121,
+   "category": "Art",
+   "q": "Which American painter is known for the work 'American Gothic'?",
+   "options": [
+    "John Singer Sargent",
+    "Grant Wood",
+    "Edward Hopper",
+    "Thomas Hart Benton"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 122,
+   "category": "Art",
+   "q": "What term describes a painting style that emphasizes the accurate depiction of light and its changing qualities?",
+   "options": [
+    "Cubism",
+    "Expressionism",
+    "Impressionism",
+    "Surrealism"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 123,
+   "category": "Art",
+   "q": "Which Dutch painter is renowned for his detailed still lifes of flowers, especially tulips?",
+   "options": [
+    "Pieter Claesz",
+    "Johannes Vermeer",
+    "Rembrandt van Rijn",
+    "Jan Davidsz. de Heem"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 124,
+   "category": "Art",
+   "q": "What is the primary medium used in the art form known as 'encaustic' painting?",
+   "options": [
+    "Oil paint",
+    "Acrylic",
+    "Wax",
+    "Tempera"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 125,
+   "category": "Art",
+   "q": "What is the name of the Japanese art of arranging flowers?",
+   "options": [
+    "Kintsugi",
+    "Ikebana",
+    "Shodo",
+    "Ukiyo-e"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 126,
+   "category": "Art",
+   "q": "Which architect designed the Guggenheim Museum in Bilbao?",
+   "options": [
+    "Renzo Piano",
+    "Frank Gehry",
+    "Zaha Hadid",
+    "I. M. Pei"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 127,
+   "category": "Math",
+   "q": "What is the value of 7 squared?",
+   "options": [
+    "63",
+    "56",
+    "49",
+    "42"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 128,
+   "category": "Math",
+   "q": "What is the sum of the interior angles of a triangle (in degrees)?",
+   "options": [
+    "270",
+    "360",
+    "90",
+    "180"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 129,
+   "category": "Math",
+   "q": "What is the next prime number after 13?",
+   "options": [
+    "16",
+    "19",
+    "17",
+    "15"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 130,
+   "category": "Math",
+   "q": "If a rectangle has length 8 cm and width 3 cm, what is its area?",
+   "options": [
+    "11 cm²",
+    "24 cm²",
+    "26 cm²",
+    "22 cm²"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 131,
+   "category": "Math",
+   "q": "What is the value of the expression 5 + 3 × 2?",
+   "options": [
+    "11",
+    "10",
+    "13",
+    "16"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 132,
+   "category": "Math",
+   "q": "What is the cube root of 27?",
+   "options": [
+    "3",
+    "2",
+    "5",
+    "4"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 133,
+   "category": "Math",
+   "q": "How many degrees are in a right angle?",
+   "options": [
+    "45",
+    "180",
+    "90",
+    "360"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 134,
+   "category": "Math",
+   "q": "What is the greatest common divisor of 24 and 36?",
+   "options": [
+    "6",
+    "12",
+    "8",
+    "18"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 135,
+   "category": "Math",
+   "q": "What is the result of 9 ÷ 3 + 2?",
+   "options": [
+    "11",
+    "7",
+    "3",
+    "5"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 136,
+   "category": "Math",
+   "q": "What is the value of the fraction 3/4 expressed as a percentage?",
+   "options": [
+    "75%",
+    "25%",
+    "50%",
+    "100%"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 137,
+   "category": "Math",
+   "q": "If the sides of a square are doubled, how does its area change?",
+   "options": [
+    "Remains the same",
+    "Triples",
+    "Doubles",
+    "Quadruples"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 138,
+   "category": "Math",
+   "q": "What is the median of the set {3, 7, 9, 12, 15}?",
+   "options": [
+    "10",
+    "9",
+    "7",
+    "12"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 139,
+   "category": "Math",
+   "q": "What is 2 to the power of 5?",
+   "options": [
+    "128",
+    "16",
+    "64",
+    "32"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 140,
+   "category": "Math",
+   "q": "What is the sum of the first five positive integers?",
+   "options": [
+    "12",
+    "13",
+    "15",
+    "10"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 141,
+   "category": "Math",
+   "q": "Which of the following numbers is a perfect square?",
+   "options": [
+    "45",
+    "36",
+    "28",
+    "20"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 142,
+   "category": "Math",
+   "q": "If a circle has a radius of 3 cm, what is its diameter?",
+   "options": [
+    "6 cm",
+    "9 cm",
+    "12 cm",
+    "3 cm"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 143,
+   "category": "Math",
+   "q": "What is the result of 15 % of 80?",
+   "options": [
+    "14",
+    "16",
+    "12",
+    "10"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 144,
+   "category": "Math",
+   "q": "How many edges does a cube have?",
+   "options": [
+    "8",
+    "12",
+    "10",
+    "6"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 145,
+   "category": "Math",
+   "q": "What is the value of the expression 100 − (25 × 3)?",
+   "options": [
+    "25",
+    "125",
+    "75",
+    "150"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 146,
+   "category": "Math",
+   "q": "What is the least common multiple of 4 and 6?",
+   "options": [
+    "8",
+    "12",
+    "14",
+    "10"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 147,
+   "category": "Math",
+   "q": "What is the sum of the angles in a quadrilateral (in degrees)?",
+   "options": [
+    "540",
+    "270",
+    "180",
+    "360"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 148,
+   "category": "Math",
+   "q": "What is the value of 0.75 expressed as a fraction in simplest form?",
+   "options": [
+    "1/2",
+    "3/4",
+    "2/3",
+    "5/8"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 149,
+   "category": "Math",
+   "q": "What is the result of adding the fractions 1/3 and 1/6?",
+   "options": [
+    "1/9",
+    "2/9",
+    "5/6",
+    "1/2"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 150,
+   "category": "Math",
+   "q": "What is the value of 9 multiplied by 7?",
+   "options": [
+    "63",
+    "72",
+    "81",
+    "56"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 151,
+   "category": "Math",
+   "q": "What is the result of 100 divided by 4?",
+   "options": [
+    "30",
+    "20",
+    "40",
+    "25"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 152,
+   "category": "Math",
+   "q": "What is the value of 5 squared?",
+   "options": [
+    "35",
+    "25",
+    "20",
+    "30"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 153,
+   "category": "Math",
+   "q": "What is the value of the expression 8 + 4 × 2?",
+   "options": [
+    "28",
+    "20",
+    "16",
+    "24"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 154,
+   "category": "Math",
+   "q": "What is the cube of 3?",
+   "options": [
+    "27",
+    "9",
+    "12",
+    "81"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 155,
+   "category": "Math",
+   "q": "What is the value of the fraction 2/5 expressed as a percentage?",
+   "options": [
+    "30%",
+    "20%",
+    "40%",
+    "50%"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 156,
+   "category": "Math",
+   "q": "What is the greatest common divisor of 48 and 64?",
+   "options": [
+    "12",
+    "16",
+    "8",
+    "4"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 157,
+   "category": "Math",
+   "q": "What is the least common multiple of 5 and 7?",
+   "options": [
+    "12",
+    "105",
+    "70",
+    "35"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 158,
+   "category": "Math",
+   "q": "What is the result of 18 ÷ 3 + 4?",
+   "options": [
+    "10",
+    "12",
+    "6",
+    "8"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 159,
+   "category": "Math",
+   "q": "What is the value of 6 to the power of 3?",
+   "options": [
+    "36",
+    "108",
+    "216",
+    "324"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 160,
+   "category": "Math",
+   "q": "What is the median of the set {2, 4, 6, 8, 10}?",
+   "options": [
+    "7",
+    "6",
+    "4",
+    "5"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 161,
+   "category": "Math",
+   "q": "Which of the following numbers is a perfect cube?",
+   "options": [
+    "27",
+    "16",
+    "49",
+    "36"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 162,
+   "category": "Math",
+   "q": "How many faces does a rectangular prism have?",
+   "options": [
+    "6",
+    "8",
+    "4",
+    "5"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 163,
+   "category": "Math",
+   "q": "What is the least common multiple of 9 and 12?",
+   "options": [
+    "48",
+    "18",
+    "36",
+    "24"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 164,
+   "category": "Math",
+   "q": "If the sides of a rectangle are tripled, how does its area change?",
+   "options": [
+    "Triples",
+    "Halves",
+    "Squares the original area",
+    "Remains the same"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 165,
+   "category": "Math",
+   "q": "If a right triangle has legs of length 3 and 4, what is the length of the hypotenuse?",
+   "options": [
+    "5",
+    "6",
+    "8",
+    "7"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 166,
+   "category": "Math",
+   "q": "What is the greatest common divisor of 42 and 56?",
+   "options": [
+    "14",
+    "6",
+    "7",
+    "8"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 167,
+   "category": "Math",
+   "q": "If a circle's circumference is 31.4 cm (π≈3.14), what is its radius?",
+   "options": [
+    "7 cm",
+    "5 cm",
+    "3 cm",
+    "10 cm"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 168,
+   "category": "Math",
+   "q": "What is the value of 7 × 8?",
+   "options": [
+    "56",
+    "54",
+    "60",
+    "58"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 169,
+   "category": "History",
+   "q": "What ancient civilization built Machu Picchu?",
+   "options": [
+    "Maya",
+    "Aztec",
+    "Olmec",
+    "Inca"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 170,
+   "category": "History",
+   "q": "Which empire was ruled by Genghis Khan?",
+   "options": [
+    "Ottoman Empire",
+    "Persian Empire",
+    "Roman Empire",
+    "Mongol Empire"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 171,
+   "category": "History",
+   "q": "The Magna Carta was signed in 1215 under the reign of which English king?",
+   "options": [
+    "King Henry II",
+    "King Richard the Lionheart",
+    "King Edward I",
+    "King John"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 172,
+   "category": "History",
+   "q": "Which battle in 1815 marked the final defeat of Napoleon Bonaparte?",
+   "options": [
+    "Battle of Trafalgar",
+    "Battle of Waterloo",
+    "Battle of Leipzig",
+    "Battle of Austerlitz"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 173,
+   "category": "History",
+   "q": "Who was the primary author of the United States Declaration of Independence?",
+   "options": [
+    "James Madison",
+    "John Adams",
+    "Benjamin Franklin",
+    "Thomas Jefferson"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 174,
+   "category": "History",
+   "q": "The \"Silk Road\" primarily connected China with which region?",
+   "options": [
+    "North America",
+    "Sub-Saharan Africa",
+    "Europe",
+    "Australia"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 175,
+   "category": "History",
+   "q": "Which pharaoh commissioned the Great Sphinx of Giza?",
+   "options": [
+    "Ramesses II",
+    "Khafre",
+    "Akhenaten",
+    "Tutankhamun"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 176,
+   "category": "History",
+   "q": "The fall of the Berlin Wall occurred in which year?",
+   "options": [
+    "1989",
+    "1987",
+    "1991",
+    "1993"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 177,
+   "category": "History",
+   "q": "Which treaty ended World War I?",
+   "options": [
+    "Treaty of Tordesillas",
+    "Treaty of Paris",
+    "Treaty of Versailles",
+    "Treaty of Westphalia"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 178,
+   "category": "History",
+   "q": "Who was the British Prime Minister at the start of World War II?",
+   "options": [
+    "Winston Churchill",
+    "Anthony Eden",
+    "Neville Chamberlain",
+    "Clement Attlee"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 179,
+   "category": "History",
+   "q": "The ancient city of Carthage was located in present-day which country?",
+   "options": [
+    "Spain",
+    "Tunisia",
+    "Egypt",
+    "Italy"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 180,
+   "category": "History",
+   "q": "Which explorer is credited with first reaching the summit of Mount Everest?",
+   "options": [
+    "George Mallory",
+    "Reinhold Messner",
+    "Tenzing Norgay",
+    "Sir Edmund Hillary"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 181,
+   "category": "History",
+   "q": "The \"Boston Tea Party\" was a protest against taxation by which government?",
+   "options": [
+    "French",
+    "Dutch",
+    "British",
+    "Spanish"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 182,
+   "category": "History",
+   "q": "What was the name of the ship on which the Pilgrims traveled to North America in 1620?",
+   "options": [
+    "Santa Maria",
+    "Mayflower",
+    "Beagle",
+    "Endeavour"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 183,
+   "category": "History",
+   "q": "Which dynasty built the Forbidden City in Beijing?",
+   "options": [
+    "Han",
+    "Qing",
+    "Ming",
+    "Tang"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 184,
+   "category": "History",
+   "q": "The \"Reign of Terror\" is associated with which revolutionary period?",
+   "options": [
+    "Chinese Revolution",
+    "French Revolution",
+    "American Revolution",
+    "Russian Revolution"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 185,
+   "category": "History",
+   "q": "Who was the first woman to win a Nobel Prize (in Physics)?",
+   "options": [
+    "Dorothy Hodgkin",
+    "Marie Curie",
+    "Ada Lovelace",
+    "Rosalind Franklin"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 186,
+   "category": "History",
+   "q": "The ancient trade route that linked the Mediterranean with the Indian Ocean was called?",
+   "options": [
+    "Silk Road",
+    "Tea Horse Road",
+    "Spice Route",
+    "Amber Road"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 187,
+   "category": "History",
+   "q": "Which city was the capital of the Byzantine Empire?",
+   "options": [
+    "Athens",
+    "Constantinople",
+    "Rome",
+    "Alexandria"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 188,
+   "category": "History",
+   "q": "The \"Great Leap Forward\" was a policy implemented in which country?",
+   "options": [
+    "Vietnam",
+    "North Korea",
+    "China",
+    "Soviet Union"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 189,
+   "category": "History",
+   "q": "Who was the leader of the Soviet Union during the Cuban Missile Crisis?",
+   "options": [
+    "Joseph Stalin",
+    "Mikhail Gorbachev",
+    "Leonid Brezhnev",
+    "Nikita Khrushchev"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 190,
+   "category": "History",
+   "q": "Which ancient wonder was located in the city of Babylon?",
+   "options": [
+    "Colossus of Rhodes",
+    "Lighthouse of Alexandria",
+    "Statue of Zeus",
+    "Hanging Gardens"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 191,
+   "category": "History",
+   "q": "The \"Trail of Tears\" involved the forced relocation of Native Americans to which U.S. state?",
+   "options": [
+    "Arizona",
+    "Oklahoma",
+    "Texas",
+    "California"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 192,
+   "category": "History",
+   "q": "Who was the primary architect of the Indian independence movement's non-violent resistance?",
+   "options": [
+    "Subhas Chandra Bose",
+    "Bhagat Singh",
+    "Mahatma Gandhi",
+    "Jawaharlal Nehru"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 193,
+   "category": "History",
+   "q": "The Battle of Hastings in 1066 was fought in which country?",
+   "options": [
+    "France",
+    "Germany",
+    "Spain",
+    "England"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 194,
+   "category": "History",
+   "q": "Which empire was known for its system of roads called the \"Royal Road\"?",
+   "options": [
+    "Ottoman Empire",
+    "Mongol Empire",
+    "Roman Empire",
+    "Persian Empire"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 195,
+   "category": "History",
+   "q": "Which empire constructed the city of Petra, famous for its rock-cut architecture?",
+   "options": [
+    "Ottoman Empire",
+    "Roman Empire",
+    "Nabataean Kingdom",
+    "Mongol Empire"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 196,
+   "category": "History",
+   "q": "Who was the English monarch during the Spanish Armada's attempted invasion in 1588?",
+   "options": [
+    "Queen Elizabeth I",
+    "Queen Mary I",
+    "King James I",
+    "King Henry VIII"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 197,
+   "category": "History",
+   "q": "The ancient city of Persepolis was the ceremonial capital of which empire?",
+   "options": [
+    "Macedonian Empire",
+    "Sassanid Empire",
+    "Parthian Empire",
+    "Achaemenid Empire"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 198,
+   "category": "History",
+   "q": "Which war was sparked by the assassination of Archduke Franz Ferdinand?",
+   "options": [
+    "The Crimean War",
+    "World War I",
+    "World War II",
+    "The Franco-Prussian War"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 199,
+   "category": "History",
+   "q": "In which city was the first modern Olympic Games held in 1896?",
+   "options": [
+    "Paris",
+    "London",
+    "Berlin",
+    "Athens"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 200,
+   "category": "History",
+   "q": "Who led the Indian army to victory at the Battle of Panipat in 1526, establishing the Mughal Empire?",
+   "options": [
+    "Akbar the Great",
+    "Shah Jahan",
+    "Babur",
+    "Aurangzeb"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 201,
+   "category": "History",
+   "q": "The \"Treaty of Tordesillas\" (1494) divided newly discovered lands between Spain and which other country?",
+   "options": [
+    "Netherlands",
+    "Portugal",
+    "France",
+    "England"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 202,
+   "category": "History",
+   "q": "Which Chinese dynasty is known for building the majority of the Great Wall that exists today?",
+   "options": [
+    "Han Dynasty",
+    "Tang Dynasty",
+    "Qin Dynasty",
+    "Ming Dynasty"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 203,
+   "category": "History",
+   "q": "The \"White Rose\" was a non-violent resistance group in Nazi Germany. In which German city did it originate?",
+   "options": [
+    "Berlin",
+    "Hamburg",
+    "Cologne",
+    "Munich"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 204,
+   "category": "History",
+   "q": "Who was the first European explorer to reach the Indian subcontinent by sea, landing at Calicut in 1498?",
+   "options": [
+    "Christopher Columbus",
+    "Vasco da Gama",
+    "Ferdinand Magellan",
+    "John Cabot"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 205,
+   "category": "History",
+   "q": "Which battle in 1066 decided the Norman conquest of England?",
+   "options": [
+    "Battle of Hastings",
+    "Battle of Bosworth Field",
+    "Battle of Stamford Bridge",
+    "Battle of Agincourt"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 206,
+   "category": "History",
+   "q": "The \"Long March\" (1934–1935) is associated with which revolutionary movement?",
+   "options": [
+    "Chinese Communist Party",
+    "Vietnamese Viet Minh",
+    "Cuban Revolution",
+    "Maoist insurgency in Nepal"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 207,
+   "category": "History",
+   "q": "Which ancient civilization is credited with inventing the first known system of writing called cuneiform?",
+   "options": [
+    "Minoans",
+    "Sumerians",
+    "Ancient Egyptians",
+    "Phoenicians"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 208,
+   "category": "History",
+   "q": "What was the name of the ship that brought the first English colonists to Jamestown in 1607?",
+   "options": [
+    "HMS Endeavour",
+    "Mayflower",
+    "Discovery",
+    "Susan Constant"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 209,
+   "category": "History",
+   "q": "Which 19th-century conflict is known as \"The War of the Triple Alliance\"?",
+   "options": [
+    "Franco-Prussian War",
+    "Second Opium War",
+    "Crimean War",
+    "Paraguayan War"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 210,
+   "category": "History",
+   "q": "The \"Battle of the Somme\" took place primarily on which front during World War I?",
+   "options": [
+    "Italian Front",
+    "Western Front",
+    "Balkan Front",
+    "Eastern Front"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 211,
+   "category": "History",
+   "q": "Who was the ruler of the Aztec Empire when Hernán Cortés arrived in 1519?",
+   "options": [
+    "Nezahualcóyotl",
+    "Cuauhtémoc",
+    "Itzcoatl",
+    "Moctezuma II"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 212,
+   "category": "History",
+   "q": "Which European city hosted the signing of the Treaty of Westphalia in 1648, ending the Thirty Years' War?",
+   "options": [
+    "Paris",
+    "Munich",
+    "Münster",
+    "Vienna"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 213,
+   "category": "History",
+   "q": "The \"Hellenistic\" period began with the death of which famous conqueror?",
+   "options": [
+    "Alexander the Great",
+    "Pericles",
+    "King Leonidas",
+    "Julius Caesar"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 214,
+   "category": "History",
+   "q": "Which ancient kingdom was centered in present-day Ethiopia and known for its rock-hewn churches?",
+   "options": [
+    "Aksumite Empire",
+    "Kingdom of Kush",
+    "Mali Empire",
+    "Nubian Kingdom"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 215,
+   "category": "Animals",
+   "q": "What is the fastest land animal?",
+   "options": [
+    "Pronghorn",
+    "Lion",
+    "Cheetah",
+    "Greyhound"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 216,
+   "category": "Animals",
+   "q": "Which marine mammal is known for its distinctive tusk?",
+   "options": [
+    "Dolphin",
+    "Walrus",
+    "Manatee",
+    "Seal"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 217,
+   "category": "Animals",
+   "q": "What type of animal is a Komodo dragon?",
+   "options": [
+    "Reptile",
+    "Amphibian",
+    "Bird",
+    "Mammal"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 218,
+   "category": "Animals",
+   "q": "Which bird has the largest wingspan?",
+   "options": [
+    "Albatross",
+    "Condor",
+    "Penguin",
+    "Eagle"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 219,
+   "category": "Animals",
+   "q": "What is the primary diet of a giant panda?",
+   "options": [
+    "Fruit",
+    "Insects",
+    "Bamboo",
+    "Fish"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 220,
+   "category": "Animals",
+   "q": "Which animal is famous for building dams?",
+   "options": [
+    "Beaver",
+    "Muskrat",
+    "Platypus",
+    "Otter"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 221,
+   "category": "Animals",
+   "q": "What is the only mammal capable of true flight?",
+   "options": [
+    "Flying squirrel",
+    "Colugo",
+    "Sugar glider",
+    "Bat"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 222,
+   "category": "Animals",
+   "q": "Which reptile can detach its tail as a defense mechanism?",
+   "options": [
+    "Iguana",
+    "Tortoise",
+    "Gecko",
+    "Lizard"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 223,
+   "category": "Animals",
+   "q": "What is the main purpose of a peacock's tail?",
+   "options": [
+    "Food storage",
+    "Thermoregulation",
+    "Mating display",
+    "Camouflage"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 224,
+   "category": "Animals",
+   "q": "Which animal has the longest pregnancy?",
+   "options": [
+    "Hippo",
+    "Elephant",
+    "Whale",
+    "Giraffe"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 225,
+   "category": "Animals",
+   "q": "Which bird is unable to fly and is native to Antarctica?",
+   "options": [
+    "Albatross",
+    "Snowy owl",
+    "Emperor penguin",
+    "Kea"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 226,
+   "category": "Animals",
+   "q": "What is the primary food source for a koala?",
+   "options": [
+    "Cactus",
+    "Bamboo shoots",
+    "Acacia pods",
+    "Eucalyptus leaves"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 227,
+   "category": "Animals",
+   "q": "Which amphibian is known for its bright, poisonous skin?",
+   "options": [
+    "Newt",
+    "Salamander",
+    "Toad",
+    "Poison dart frog"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 228,
+   "category": "Animals",
+   "q": "Which animal is known for its black and white stripes?",
+   "options": [
+    "Okapi",
+    "Donkey",
+    "Zebra",
+    "Horse"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 229,
+   "category": "Animals",
+   "q": "What type of animal is a tarantula?",
+   "options": [
+    "Mite",
+    "Spider",
+    "Scorpion",
+    "Centipede"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 230,
+   "category": "Animals",
+   "q": "Which marine animal uses echolocation to navigate?",
+   "options": [
+    "Sea turtle",
+    "Dolphin",
+    "Manta ray",
+    "Shark"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 231,
+   "category": "Animals",
+   "q": "Which bird is the national emblem of the United States?",
+   "options": [
+    "American robin",
+    "Peregrine falcon",
+    "Red-tailed hawk",
+    "Bald eagle"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 232,
+   "category": "Animals",
+   "q": "What is the primary habitat of a polar bear?",
+   "options": [
+    "Arctic ice",
+    "Sahara desert",
+    "Rainforest",
+    "Grasslands"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 233,
+   "category": "Animals",
+   "q": "Which insect undergoes complete metamorphosis?",
+   "options": [
+    "Grasshopper",
+    "Cockroach",
+    "Aphid",
+    "Butterfly"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 234,
+   "category": "Animals",
+   "q": "What is the main component of a giraffe's diet?",
+   "options": [
+    "Fruits",
+    "Bark",
+    "Leaves",
+    "Grass"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 235,
+   "category": "Animals",
+   "q": "Which animal can sleep up to 22 hours a day?",
+   "options": [
+    "Koala",
+    "Cheetah",
+    "Rabbit",
+    "Lion"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 236,
+   "category": "Animals",
+   "q": "What is the primary defense mechanism of a porcupine?",
+   "options": [
+    "Camouflage",
+    "Venom",
+    "Quills",
+    "Speed"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 237,
+   "category": "Animals",
+   "q": "Which bird is known for its elaborate courtship dance?",
+   "options": [
+    "Manakin",
+    "Swan",
+    "Ostrich",
+    "Flamingo"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 238,
+   "category": "Animals",
+   "q": "What type of animal is a star-nosed mole?",
+   "options": [
+    "Amphibian",
+    "Mammal",
+    "Reptile",
+    "Bird"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 239,
+   "category": "Animals",
+   "q": "Which marine creature has a symbiotic relationship with clownfish?",
+   "options": [
+    "Sea cucumber",
+    "Jellyfish",
+    "Coral",
+    "Sea anemone"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 240,
+   "category": "Animals",
+   "q": "What is the primary function of a camel's humps?",
+   "options": [
+    "Fat storage",
+    "Water storage",
+    "Heat regulation",
+    "Bone marrow"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 241,
+   "category": "Animals",
+   "q": "Which animal has the longest neck relative to its body size?",
+   "options": [
+    "Elephant",
+    "Ostrich",
+    "Camel",
+    "Giraffe"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 242,
+   "category": "Animals",
+   "q": "What is the primary diet of a red panda?",
+   "options": [
+    "Insects",
+    "Bamboo shoots",
+    "Eucalyptus leaves",
+    "Fish"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 243,
+   "category": "Animals",
+   "q": "Which bird is famous for its ability to hover in place while feeding?",
+   "options": [
+    "Albatross",
+    "Hummingbird",
+    "Penguin",
+    "Owl"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 244,
+   "category": "Animals",
+   "q": "What type of animal is a platypus?",
+   "options": [
+    "Rodent",
+    "Marsupial",
+    "Reptile",
+    "Monotreme"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 245,
+   "category": "Animals",
+   "q": "Which mammal is known for having a pouch to carry its young?",
+   "options": [
+    "Hippopotamus",
+    "Walrus",
+    "Rhinoceros",
+    "Kangaroo"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 246,
+   "category": "Animals",
+   "q": "What is the primary hunting method of an owl?",
+   "options": [
+    "Luring with bioluminescence",
+    "Ambush from water",
+    "High-speed chase",
+    "Silent flight and swoop"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 247,
+   "category": "Animals",
+   "q": "Which fish is capable of breathing air using a specialized organ?",
+   "options": [
+    "Great white shark",
+    "Lungfish",
+    "Clownfish",
+    "Goldfish"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 248,
+   "category": "Animals",
+   "q": "Which animal has the thickest fur of any living creature?",
+   "options": [
+    "Arctic fox",
+    "Musk ox",
+    "Polar bear",
+    "Sea otter"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 249,
+   "category": "Animals",
+   "q": "What adaptation allows a camel to go long periods without water?",
+   "options": [
+    "Thick skin",
+    "Highly efficient lungs",
+    "Storing fat in its humps",
+    "Extra large kidneys"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 250,
+   "category": "Animals",
+   "q": "Which reptile is known for its ability to change color for camouflage?",
+   "options": [
+    "Iguana",
+    "Crocodile",
+    "Tortoise",
+    "Chameleon"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 251,
+   "category": "Animals",
+   "q": "What is the primary purpose of a beaver's tail?",
+   "options": [
+    "Storing food",
+    "Attracting mates",
+    "Stability while swimming",
+    "Thermoregulation"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 252,
+   "category": "Animals",
+   "q": "Which animal has the most powerful bite relative to its size?",
+   "options": [
+    "Alligator",
+    "Pistol shrimp",
+    "Great white shark",
+    "Hyena"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 253,
+   "category": "Animals",
+   "q": "What type of animal is a mantis shrimp?",
+   "options": [
+    "Mollusk",
+    "Fish",
+    "Arachnid",
+    "Crustacean"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 254,
+   "category": "Animals",
+   "q": "What is the primary diet of a great white shark?",
+   "options": [
+    "Plankton",
+    "Marine mammals",
+    "Freshwater fish",
+    "Seagrass"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 255,
+   "category": "Animals",
+   "q": "What is the main defensive mechanism of a skunk?",
+   "options": [
+    "Playing dead",
+    "Camouflage",
+    "Spraying a foul-smelling liquid",
+    "Mimicry"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 256,
+   "category": "Animals",
+   "q": "What is the primary habitat of the snow leopard?",
+   "options": [
+    "Desert dunes",
+    "High mountain ranges",
+    "Tropical rainforests",
+    "Coastal cliffs"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 257,
+   "category": "Animals",
+   "q": "Which insect is known for creating intricate honeycomb structures?",
+   "options": [
+    "Honeybee",
+    "Termite",
+    "Ant",
+    "Mosquito"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 258,
+   "category": "Animals",
+   "q": "What is the main function of a giraffe's long tongue?",
+   "options": [
+    "Territorial marking",
+    "Grasping leaves from tall trees",
+    "Storing water",
+    "Cooling the body"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 259,
+   "category": "Animals",
+   "q": "Which marine animal can regenerate lost limbs and even parts of its brain?",
+   "options": [
+    "Octopus",
+    "Dolphin",
+    "Seal",
+    "Sea turtle"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 260,
+   "category": "Literature",
+   "q": "Which novel features the character Atticus Finch?",
+   "options": [
+    "1984",
+    "To Kill a Mockingbird",
+    "Moby-Dick",
+    "The Great Gatsby"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 261,
+   "category": "Literature",
+   "q": "Who is the author of the fantasy series 'The Wheel of Time'?",
+   "options": [
+    "George R.R. Martin",
+    "Patrick Rothfuss",
+    "Robert Jordan",
+    "J.R.R. Tolkien"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 262,
+   "category": "Literature",
+   "q": "In which book does the phrase 'It was the best of times, it was the worst of times' appear?",
+   "options": [
+    "Jane Eyre",
+    "Great Expectations",
+    "Pride and Prejudice",
+    "A Tale of Two Cities"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 263,
+   "category": "Literature",
+   "q": "Which poet wrote the collection 'Leaves of Grass'?",
+   "options": [
+    "Robert Frost",
+    "Langston Hughes",
+    "Emily Dickinson",
+    "Walt Whitman"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 264,
+   "category": "Literature",
+   "q": "What is the name of the fictional detective created by Sir Arthur Conan Doyle?",
+   "options": [
+    "Philip Marlowe",
+    "Augustus Milverton",
+    "Sherlock Holmes",
+    "Hercule Poirot"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 265,
+   "category": "Literature",
+   "q": "Which novel begins with the line 'Call me Ishmael'?",
+   "options": [
+    "Heart of Darkness",
+    "The Catcher in the Rye",
+    "Moby-Dick",
+    "The Old Man and the Sea"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 266,
+   "category": "Literature",
+   "q": "Who wrote the dystopian novel 'Brave New World'?",
+   "options": [
+    "Aldous Huxley",
+    "Kurt Vonnegut",
+    "George Orwell",
+    "Ray Bradbury"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 267,
+   "category": "Literature",
+   "q": "In which work does the character 'Big Brother' appear?",
+   "options": [
+    "1984",
+    "The Handmaid's Tale",
+    "Animal Farm",
+    "Fahrenheit 451"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 268,
+   "category": "Literature",
+   "q": "Which author is known for the novel 'One Hundred Years of Solitude'?",
+   "options": [
+    "Mario Vargas Llosa",
+    "Gabriel García Márquez",
+    "Isabel Allende",
+    "Jorge Luis Borges"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 269,
+   "category": "Literature",
+   "q": "What is the title of the first Harry Potter book?",
+   "options": [
+    "Harry Potter and the Prisoner of Azkaban",
+    "Harry Potter and the Chamber of Secrets",
+    "Harry Potter and the Sorcerer's Stone",
+    "Harry Potter and the Goblet of Fire"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 270,
+   "category": "Literature",
+   "q": "Who wrote the play 'Waiting for Godot'?",
+   "options": [
+    "Tennessee Williams",
+    "Eugène Ionesco",
+    "Arthur Miller",
+    "Samuel Beckett"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 271,
+   "category": "Literature",
+   "q": "Which novel features the island of 'Nod' and a boy named Peter Pan?",
+   "options": [
+    "Peter Pan",
+    "Treasure Island",
+    "The Secret Garden",
+    "The Jungle Book"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 272,
+   "category": "Literature",
+   "q": "Who is the author of 'The Picture of Dorian Gray'?",
+   "options": [
+    "Gustave Flaubert",
+    "Thomas Hardy",
+    "Oscar Wilde",
+    "Charles Baudelaire"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 273,
+   "category": "Literature",
+   "q": "Which book introduced the character 'Elizabeth Bennet'?",
+   "options": [
+    "Sense and Sensibility",
+    "Pride and Prejudice",
+    "Emma",
+    "Wuthering Heights"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 274,
+   "category": "Literature",
+   "q": "What is the name of the dystopian novel written by Margaret Atwood about a theocratic regime?",
+   "options": [
+    "The Road",
+    "Never Let Me Go",
+    "The Handmaid's Tale",
+    "The Giver"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 275,
+   "category": "Literature",
+   "q": "Who wrote the epic poem 'Paradise Lost'?",
+   "options": [
+    "Geoffrey Chaucer",
+    "John Milton",
+    "Alfred, Lord Tennyson",
+    "William Blake"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 276,
+   "category": "Literature",
+   "q": "Which novel is set on the fictional island of 'Gulliver's Travels'?",
+   "options": [
+    "Gulliver's Travels",
+    "Treasure Island",
+    "The Count of Monte Cristo",
+    "Robinson Crusoe"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 277,
+   "category": "Literature",
+   "q": "Who is the author of the novel 'The Catcher in the Rye'?",
+   "options": [
+    "John Steinbeck",
+    "J.D. Salinger",
+    "Ernest Hemingway",
+    "F. Scott Fitzgerald"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 278,
+   "category": "Literature",
+   "q": "In which book does the character 'Humbert Humbert' appear?",
+   "options": [
+    "The Sun Also Rises",
+    "Lolita",
+    "A Clockwork Orange",
+    "The Grapes of Wrath"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 279,
+   "category": "Literature",
+   "q": "Which Russian author wrote 'Crime and Punishment'?",
+   "options": [
+    "Ivan Turgenev",
+    "Fyodor Dostoevsky",
+    "Leo Tolstoy",
+    "Anton Chekhov"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 280,
+   "category": "Literature",
+   "q": "What is the title of the first novel in the 'His Dark Materials' trilogy?",
+   "options": [
+    "The Golden Compass",
+    "The Subtle Knife",
+    "The Amber Spyglass",
+    "The Magician's Nephew"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 281,
+   "category": "Literature",
+   "q": "Who wrote the short story collection 'The Metamorphosis'?",
+   "options": [
+    "Albert Camus",
+    "Gustave Flaubert",
+    "Franz Kafka",
+    "Jean-Paul Sartre"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 282,
+   "category": "Literature",
+   "q": "Which novel features the dystopian city called 'Panem'?",
+   "options": [
+    "The Maze Runner",
+    "Ender's Game",
+    "Divergent",
+    "The Hunger Games"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 283,
+   "category": "Literature",
+   "q": "Who is the author of the 19th-century novel 'Madame Bovary'?",
+   "options": [
+    "Victor Hugo",
+    "Émile Zola",
+    "Gustave Flaubert",
+    "Honoré de Balzac"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 284,
+   "category": "Literature",
+   "q": "Which play is considered Shakespeare's longest tragedy?",
+   "options": [
+    "Macbeth",
+    "Othello",
+    "Hamlet",
+    "King Lear"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 285,
+   "category": "Literature",
+   "q": "Who wrote the novel 'The Great Gatsby'?",
+   "options": [
+    "F. Scott Fitzgerald",
+    "William Faulkner",
+    "Ernest Hemingway",
+    "John Steinbeck"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 286,
+   "category": "Literature",
+   "q": "Which novel features the character Sherlock Holmes's archenemy, Professor Moriarty?",
+   "options": [
+    "The Adventure of the Final Problem",
+    "The Sign of Four",
+    "A Study in Scarlet",
+    "The Hound of the Baskervilles"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 287,
+   "category": "Literature",
+   "q": "Who is the author of the children's book 'Charlotte's Web'?",
+   "options": [
+    "C. S. Lewis",
+    "Beatrix Potter",
+    "Roald Dahl",
+    "E. B. White"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 288,
+   "category": "Literature",
+   "q": "Who wrote the epic fantasy series 'A Song of Ice and Fire'?",
+   "options": [
+    "J. R. R. Tolkien",
+    "Patrick Rothfuss",
+    "Robert Jordan",
+    "George R. R. Martin"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 290,
+   "category": "Literature",
+   "q": "Who is the author of the novel 'The Old Man and the Sea'?",
+   "options": [
+    "Ernest Hemingway",
+    "Mark Twain",
+    "John Steinbeck",
+    "William Golding"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 291,
+   "category": "Literature",
+   "q": "Which book introduced the detective 'Hercule Poirot'?",
+   "options": [
+    "The Murder of Roger Ackroyd",
+    "The Mysterious Affair at Styles",
+    "Murder on the Orient Express",
+    "Death on the Nile"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 292,
+   "category": "Literature",
+   "q": "Who wrote the novel 'Beloved'?",
+   "options": [
+    "Rita Dove",
+    "Toni Morrison",
+    "Alice Walker",
+    "Maya Angelou"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 293,
+   "category": "Literature",
+   "q": "Which novel is narrated by the character Holden Caulfield?",
+   "options": [
+    "A Separate Peace",
+    "The Outsider",
+    "The Catcher in the Rye",
+    "The Bell Jar"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 294,
+   "category": "Literature",
+   "q": "Who is the author of the dystopian novel 'Fahrenheit 451'?",
+   "options": [
+    "Philip K. Dick",
+    "Aldous Huxley",
+    "George Orwell",
+    "Ray Bradbury"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 295,
+   "category": "Literature",
+   "q": "Which novel features the ship 'Nautilus'?",
+   "options": [
+    "The Voyage of the Dawn Treader",
+    "The Old Man and the Sea",
+    "Moby-Dick",
+    "20,000 Leagues Under the Sea"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 296,
+   "category": "Literature",
+   "q": "Who wrote the novel 'The Bell Jar'?",
+   "options": [
+    "Sylvia Plath",
+    "Anne Sexton",
+    "Virginia Woolf",
+    "Emily Dickinson"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 297,
+   "category": "Literature",
+   "q": "Which novel follows the journey of a young wizard named Ged in the Earthsea archipelago?",
+   "options": [
+    "The Name of the Wind",
+    "A Wizard of Earthsea",
+    "The Magician's Nephew",
+    "The Black Cauldron"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 298,
+   "category": "Literature",
+   "q": "Who authored the novel 'The Stranger' (L'Étranger)?",
+   "options": [
+    "Simone de Beauvoir",
+    "Marcel Proust",
+    "Jean-Paul Sartre",
+    "Albert Camus"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 299,
+   "category": "Literature",
+   "q": "Who wrote the novel 'The Color Purple'?",
+   "options": [
+    "Nikki Giovanni",
+    "Alice Walker",
+    "Toni Morrison",
+    "Maya Angelou"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 300,
+   "category": "Literature",
+   "q": "Which novel features a dystopian society where books are burned and firemen start fires?",
+   "options": [
+    "Fahrenheit 451",
+    "The Handmaid's Tale",
+    "1984",
+    "Brave New World"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 301,
+   "category": "Literature",
+   "q": "Who is the author of the novel 'The Odyssey' (traditionally attributed)?",
+   "options": [
+    "Sophocles",
+    "Ovid",
+    "Virgil",
+    "Homer"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 302,
+   "category": "Literature",
+   "q": "Which novel centers on the love story of Heathcliff and Catherine Earnshaw?",
+   "options": [
+    "Pride and Prejudice",
+    "Wuthering Heights",
+    "Jane Eyre",
+    "Rebecca"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 303,
+   "category": "Literature",
+   "q": "Who wrote the novel 'The Tale of Two Cities'?",
+   "options": [
+    "George Eliot",
+    "Thomas Hardy",
+    "Charles Dickens",
+    "William Makepeace Thackeray"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 304,
+   "category": "Literature",
+   "q": "Which novel is set in the fictional town of Castle Rock and features the character Annie Wilkes?",
+   "options": [
+    "Carrie",
+    "Misery",
+    "The Shining",
+    "Pet Sematary"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 305,
+   "category": "Literature",
+   "q": "Who authored the novel 'Invisible Man' (published 1952)?",
+   "options": [
+    "John Steinbeck",
+    "Richard Wright",
+    "James Baldwin",
+    "Ralph Ellison"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 306,
+   "category": "Literature",
+   "q": "Which novel tells the story of a young orphan named Pip and his mysterious benefactor?",
+   "options": [
+    "Oliver Twist",
+    "David Copperfield",
+    "A Tale of Two Cities",
+    "Great Expectations"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 307,
+   "category": "Literature",
+   "q": "Who wrote the novel 'The Lord of the Flies'?",
+   "options": [
+    "William Golding",
+    "John Steinbeck",
+    "George Orwell",
+    "J. D. Salinger"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 308,
+   "category": "Literature",
+   "q": "Which novel features the character Tom Joad?",
+   "options": [
+    "East of Eden",
+    "The Grapes of Wrath",
+    "Of Mice and Men",
+    "The Sun Also Rises"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 309,
+   "category": "Sports",
+   "q": "Which country won the first FIFA World Cup in 1930?",
+   "options": [
+    "Uruguay",
+    "Brazil",
+    "Italy",
+    "Argentina"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 310,
+   "category": "Sports",
+   "q": "What is the maximum break possible in a game of snooker?",
+   "options": [
+    "155",
+    "147",
+    "167",
+    "180"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 311,
+   "category": "Sports",
+   "q": "Which Olympic sport combines cross-country skiing and rifle shooting?",
+   "options": [
+    "Ski jumping",
+    "Freestyle skiing",
+    "Biathlon",
+    "Nordic combined"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 312,
+   "category": "Sports",
+   "q": "What is the distance of an Olympic marathon?",
+   "options": [
+    "40 kilometres",
+    "50 kilometres",
+    "42.195 kilometres",
+    "45 kilometres"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 313,
+   "category": "Sports",
+   "q": "In which sport is the term \"hat-trick\" traditionally used?",
+   "options": [
+    "Baseball",
+    "Rugby",
+    "Soccer",
+    "Cricket"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 314,
+   "category": "Sports",
+   "q": "What colour is the ball used in a standard game of squash?",
+   "options": [
+    "White",
+    "Red",
+    "Yellow",
+    "Orange"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 315,
+   "category": "Sports",
+   "q": "Which country hosts the annual Tour de France cycling race?",
+   "options": [
+    "Spain",
+    "Belgium",
+    "France",
+    "Italy"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 316,
+   "category": "Sports",
+   "q": "In basketball, how many points is a shot made from beyond the three-point line worth?",
+   "options": [
+    "4",
+    "3",
+    "2",
+    "1"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 317,
+   "category": "Sports",
+   "q": "Which sport features a \"slam dunk\" as a scoring move?",
+   "options": [
+    "Basketball",
+    "Water polo",
+    "Volleyball",
+    "Handball"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 318,
+   "category": "Sports",
+   "q": "What is the name of the trophy awarded to the winner of the NHL's playoff championship?",
+   "options": [
+    "Stanley Cup",
+    "Vince Lombardi Trophy",
+    "Commissioner's Cup",
+    "Presidents' Trophy"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 319,
+   "category": "Sports",
+   "q": "Which nation has the most Olympic gold medals in swimming?",
+   "options": [
+    "China",
+    "Germany",
+    "United States",
+    "Australia"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 320,
+   "category": "Sports",
+   "q": "What is the standard length of an Olympic-sized swimming pool?",
+   "options": [
+    "75 metres",
+    "25 metres",
+    "100 metres",
+    "50 metres"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 321,
+   "category": "Sports",
+   "q": "Which athlete is known as \"The Lightning Bolt\" and holds the world record in the 100 metres?",
+   "options": [
+    "Yohan Blake",
+    "Carl Lewis",
+    "Usain Bolt",
+    "Justin Gatlin"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 322,
+   "category": "Sports",
+   "q": "In which sport would you perform a \"pike\" dive?",
+   "options": [
+    "Gymnastics",
+    "Synchronized swimming",
+    "Water polo",
+    "Diving"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 323,
+   "category": "Sports",
+   "q": "What is the name of the professional baseball league in Japan?",
+   "options": [
+    "Chinese Professional Baseball League",
+    "Japanese Major League",
+    "Korea Baseball Organization",
+    "Nippon Professional Baseball"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 324,
+   "category": "Sports",
+   "q": "In which sport do teams compete for the Davis Cup?",
+   "options": [
+    "Cricket",
+    "Field hockey",
+    "Tennis",
+    "Badminton"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 325,
+   "category": "Sports",
+   "q": "What is the term for a score of zero in tennis?",
+   "options": [
+    "Zero",
+    "Nil",
+    "Duck",
+    "Love"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 326,
+   "category": "Sports",
+   "q": "Which sport uses a piece of equipment called a \"puck\"?",
+   "options": [
+    "Curling",
+    "Field hockey",
+    "Lacrosse",
+    "Ice hockey"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 327,
+   "category": "Sports",
+   "q": "What is the name of the famous annual horse race held in the United Kingdom?",
+   "options": [
+    "The Kentucky Derby",
+    "The Grand National",
+    "Preakness Stakes",
+    "Melbourne Cup"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 328,
+   "category": "Sports",
+   "q": "Which country is credited with inventing modern boxing rules known as the Marquess of Queensberry Rules?",
+   "options": [
+    "England",
+    "Germany",
+    "United States",
+    "France"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 329,
+   "category": "Sports",
+   "q": "What is the term for scoring three goals in a single hockey game?",
+   "options": [
+    "Triple",
+    "Treble",
+    "Brace",
+    "Hat-trick"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 330,
+   "category": "Sports",
+   "q": "Which country has won the most Rugby World Cup titles?",
+   "options": [
+    "New Zealand",
+    "England",
+    "Australia",
+    "South Africa"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 331,
+   "category": "Sports",
+   "q": "What is the maximum number of players a basketball team can have on the court at one time?",
+   "options": [
+    "7",
+    "6",
+    "5",
+    "8"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 332,
+   "category": "Sports",
+   "q": "Which sport features a 'scrum' as a method of restarting play?",
+   "options": [
+    "Australian rules football",
+    "Gaelic football",
+    "Rugby union",
+    "American football"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 333,
+   "category": "Sports",
+   "q": "What is the name of the championship trophy awarded to the winner of the English Premier League?",
+   "options": [
+    "Premier League Trophy",
+    "Community Shield",
+    "League Cup",
+    "FA Cup"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 334,
+   "category": "Sports",
+   "q": "In which sport is a 'birdie' a term for a score one under par on a hole?",
+   "options": [
+    "Polo",
+    "Golf",
+    "Badminton",
+    "Croquet"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 335,
+   "category": "Sports",
+   "q": "Which nation hosts the annual Wimbledon tennis tournament?",
+   "options": [
+    "Australia",
+    "France",
+    "United States",
+    "United Kingdom"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 336,
+   "category": "Sports",
+   "q": "In which sport do athletes compete in the 'decathlon'?",
+   "options": [
+    "Cycling",
+    "Gymnastics",
+    "Swimming",
+    "Athletics"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 337,
+   "category": "Sports",
+   "q": "Which piece of equipment is essential for playing badminton?",
+   "options": [
+    "Racquet",
+    "Stick",
+    "Bat",
+    "Paddle"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 338,
+   "category": "Sports",
+   "q": "What is the name of the professional American football championship game?",
+   "options": [
+    "World Series",
+    "Super Bowl",
+    "Stanley Cup",
+    "NBA Finals"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 339,
+   "category": "Sports",
+   "q": "Which sport uses a 'goalkeeper' who can handle the ball within a designated area?",
+   "options": [
+    "Soccer",
+    "Basketball",
+    "Ice hockey",
+    "Rugby"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 340,
+   "category": "Sports",
+   "q": "In which sport is the term 'knockout' used to describe a win?",
+   "options": [
+    "Baseball",
+    "Boxing",
+    "Tennis",
+    "Soccer"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 341,
+   "category": "Sports",
+   "q": "What is the name of the annual professional tennis tournament held in New York?",
+   "options": [
+    "Australian Open",
+    "Wimbledon",
+    "French Open",
+    "US Open"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 342,
+   "category": "Sports",
+   "q": "In which sport do athletes use a 'pommel horse' as an apparatus?",
+   "options": [
+    "Gymnastics",
+    "Equestrian",
+    "Rowing",
+    "Fencing"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 343,
+   "category": "Sports",
+   "q": "What is the term for a perfect game in baseball, where no opposing player reaches base?",
+   "options": [
+    "Strikeout",
+    "No-hitter",
+    "Perfect game",
+    "Shutout"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 344,
+   "category": "Sports",
+   "q": "In which sport is a 'spike' a common offensive move?",
+   "options": [
+    "Badminton",
+    "Volleyball",
+    "Squash",
+    "Table tennis"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 345,
+   "category": "Sports",
+   "q": "What is the name of the major annual marathon held in New York City?",
+   "options": [
+    "Chicago Marathon",
+    "London Marathon",
+    "Boston Marathon",
+    "New York City Marathon"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 346,
+   "category": "Sports",
+   "q": "What is the standard height of a men's volleyball net at the international level?",
+   "options": [
+    "2.43 metres",
+    "2.60 metres",
+    "2.24 metres",
+    "2.70 metres"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 347,
+   "category": "Sports",
+   "q": "What is the name of the trophy awarded to the winner of the MLB World Series?",
+   "options": [
+    "Vince Lombardi Trophy",
+    "Stanley Cup",
+    "Commissioner's Trophy",
+    "Larry O'Brien Award"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 348,
+   "category": "Sports",
+   "q": "In which sport would you perform a 'double axel' jump?",
+   "options": [
+    "Ski jumping",
+    "Diving",
+    "Gymnastics",
+    "Figure skating"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 349,
+   "category": "Sports",
+   "q": "How many innings are there in a standard professional baseball game?",
+   "options": [
+    "7",
+    "9",
+    "8",
+    "10"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 350,
+   "category": "Sports",
+   "q": "What is the maximum number of clubs a golfer is allowed to carry in a tournament round?",
+   "options": [
+    "10",
+    "12",
+    "14",
+    "16"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 351,
+   "category": "Sports",
+   "q": "Which sport uses a wooden racket called a 'paddle' in the Olympic event of 'table tennis'?",
+   "options": [
+    "Table tennis",
+    "Racquetball",
+    "Badminton",
+    "Squash"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 352,
+   "category": "Sports",
+   "q": "What is the standard weight of a men's basketball used in NBA games?",
+   "options": [
+    "26 ounces",
+    "22 ounces",
+    "20 ounces",
+    "24 ounces"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 353,
+   "category": "Sports",
+   "q": "Which sport features a 'face-off' to start play?",
+   "options": [
+    "Lacrosse",
+    "Tennis",
+    "Boxing",
+    "Volleyball"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 354,
+   "category": "Sports",
+   "q": "What is the length of a standard Olympic-size rowing course?",
+   "options": [
+    "1000 meters",
+    "1500 meters",
+    "2500 meters",
+    "2000 meters"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 355,
+   "category": "Sports",
+   "q": "In professional boxing, what is the maximum number of rounds in a championship bout?",
+   "options": [
+    "20",
+    "12",
+    "15",
+    "10"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 356,
+   "category": "Sports",
+   "q": "What is the length of a standard professional tennis court for singles matches?",
+   "options": [
+    "84 feet",
+    "78 feet",
+    "110 feet",
+    "100 feet"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 357,
+   "category": "Culture",
+   "q": "Which country is famous for the traditional dance called the tango?",
+   "options": [
+    "Spain",
+    "Argentina",
+    "Mexico",
+    "Brazil"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 358,
+   "category": "Culture",
+   "q": "What is the primary ingredient in Japanese miso soup?",
+   "options": [
+    "Seaweed",
+    "Tofu",
+    "Rice noodles",
+    "Miso paste"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 359,
+   "category": "Culture",
+   "q": "Which city hosts the annual Cannes Film Festival?",
+   "options": [
+    "Toronto",
+    "Cannes",
+    "Venice",
+    "Berlin"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 360,
+   "category": "Culture",
+   "q": "In which country would you find the historic site of Machu Picchu?",
+   "options": [
+    "Ecuador",
+    "Peru",
+    "Chile",
+    "Bolivia"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 361,
+   "category": "Culture",
+   "q": "Which musical instrument has keys, pedals, and strings?",
+   "options": [
+    "Piano",
+    "Violin",
+    "Saxophone",
+    "Flute"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 362,
+   "category": "Culture",
+   "q": "What traditional Korean garment is called \"hanbok\"?",
+   "options": [
+    "Sari",
+    "Hanbok",
+    "Kimono",
+    "Cheongsam"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 363,
+   "category": "Culture",
+   "q": "Which African nation is known for the ancient city of Timbuktu?",
+   "options": [
+    "Ghana",
+    "Nigeria",
+    "Mali",
+    "Ethiopia"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 364,
+   "category": "Culture",
+   "q": "What is the national sport of Canada?",
+   "options": [
+    "Soccer",
+    "Basketball",
+    "Ice hockey",
+    "Baseball"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 365,
+   "category": "Culture",
+   "q": "Which language uses the Cyrillic alphabet?",
+   "options": [
+    "Polish",
+    "Greek",
+    "Finnish",
+    "Russian"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 366,
+   "category": "Culture",
+   "q": "What is the primary material used to make a traditional Scottish kilt?",
+   "options": [
+    "Wool",
+    "Cotton",
+    "Linen",
+    "Silk"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 367,
+   "category": "Culture",
+   "q": "Which country is the origin of the musical genre reggae?",
+   "options": [
+    "Cuba",
+    "Jamaica",
+    "Trinidad and Tobago",
+    "Barbados"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 368,
+   "category": "Culture",
+   "q": "In which city would you find the famous opera house known as La Scala?",
+   "options": [
+    "Paris",
+    "Milan",
+    "Vienna",
+    "London"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 369,
+   "category": "Culture",
+   "q": "What is the name of the traditional Mexican celebration of the dead?",
+   "options": [
+    "Cinco de Mayo",
+    "La Tomatina",
+    "Carnaval",
+    "Dia de los Muertos"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 370,
+   "category": "Culture",
+   "q": "Which Indian festival is known as the \"Festival of Lights\"?",
+   "options": [
+    "Diwali",
+    "Navratri",
+    "Pongal",
+    "Holi"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 371,
+   "category": "Culture",
+   "q": "What is the main ingredient in the Middle Eastern dish hummus?",
+   "options": [
+    "Eggplant",
+    "Rice",
+    "Lentils",
+    "Chickpeas"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 372,
+   "category": "Culture",
+   "q": "Which country is home to the historic site of the Great Barrier Reef?",
+   "options": [
+    "Australia",
+    "India",
+    "Mexico",
+    "South Africa"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 373,
+   "category": "Culture",
+   "q": "What traditional French pastry is made from layers of butter and dough, often enjoyed at breakfast?",
+   "options": [
+    "Croissant",
+    "Macaron",
+    "Baguette",
+    "Éclair"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 374,
+   "category": "Culture",
+   "q": "Which South American country is famous for the dance style called the samba?",
+   "options": [
+    "Chile",
+    "Colombia",
+    "Argentina",
+    "Brazil"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 375,
+   "category": "Culture",
+   "q": "What is the name of the Japanese art of paper folding?",
+   "options": [
+    "Origami",
+    "Ikebana",
+    "Kintsugi",
+    "Sumi-e"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 376,
+   "category": "Culture",
+   "q": "Which ancient civilization built the Parthenon?",
+   "options": [
+    "Romans",
+    "Egyptians",
+    "Greeks",
+    "Maya"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 377,
+   "category": "Culture",
+   "q": "Which country's flag features a red maple leaf?",
+   "options": [
+    "Australia",
+    "Canada",
+    "Denmark",
+    "Sweden"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 378,
+   "category": "Culture",
+   "q": "What is the traditional Russian soup made with beetroot called?",
+   "options": [
+    "Gazpacho",
+    "Tom yum",
+    "Borscht",
+    "Minestrone"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 379,
+   "category": "Culture",
+   "q": "Which city is known for its annual running of the bulls?",
+   "options": [
+    "Seville",
+    "Pamplona",
+    "Barcelona",
+    "Madrid"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 380,
+   "category": "Culture",
+   "q": "What is the name of the traditional West African stringed instrument similar to a lute?",
+   "options": [
+    "Kora",
+    "Marimba",
+    "Djembe",
+    "Balalaika"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 381,
+   "category": "Culture",
+   "q": "Which Italian city is famous for its leaning tower?",
+   "options": [
+    "Pisa",
+    "Milan",
+    "Florence",
+    "Venice"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 382,
+   "category": "Culture",
+   "q": "What is the traditional Spanish dish made with rice, saffron, and seafood called?",
+   "options": [
+    "Paella",
+    "Tortilla",
+    "Gazpacho",
+    "Churros"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 383,
+   "category": "Culture",
+   "q": "Which African country is known for its rock-hewn churches of Lalibela?",
+   "options": [
+    "Ghana",
+    "Kenya",
+    "Nigeria",
+    "Ethiopia"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 384,
+   "category": "Culture",
+   "q": "In which country would you find the ancient temple complex of Angkor Wat?",
+   "options": [
+    "Thailand",
+    "Laos",
+    "Cambodia",
+    "Vietnam"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 385,
+   "category": "Culture",
+   "q": "Which city is famous for the historic district called the Old Town (Altstadt) and its annual beer festival Oktoberfest?",
+   "options": [
+    "Hamburg",
+    "Cologne",
+    "Munich",
+    "Berlin"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 386,
+   "category": "Culture",
+   "q": "What is the national flower of Japan?",
+   "options": [
+    "Cherry blossom",
+    "Rose",
+    "Peony",
+    "Lotus"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 387,
+   "category": "Culture",
+   "q": "Which Caribbean island is renowned for its rum production and the music style calypso?",
+   "options": [
+    "Bahamas",
+    "Jamaica",
+    "Trinidad and Tobago",
+    "Barbados"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 388,
+   "category": "Culture",
+   "q": "What is the name of the Chinese philosophy that emphasizes harmony with nature and simplicity, often associated with Laozi?",
+   "options": [
+    "Taoism",
+    "Legalism",
+    "Confucianism",
+    "Buddhism"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 389,
+   "category": "Culture",
+   "q": "Which Middle Eastern country is famous for the historic city of Petra?",
+   "options": [
+    "Saudi Arabia",
+    "Egypt",
+    "Jordan",
+    "Israel"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 390,
+   "category": "Culture",
+   "q": "What traditional Mexican sauce, made from chilies, chocolate, and spices, is often served with turkey?",
+   "options": [
+    "Guacamole",
+    "Salsa verde",
+    "Mole",
+    "Pico de gallo"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 391,
+   "category": "Culture",
+   "q": "Which European capital city is built on a series of islands and is known as the \"Venice of the North\"?",
+   "options": [
+    "Copenhagen",
+    "Bergen",
+    "Amsterdam",
+    "Stockholm"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 392,
+   "category": "Culture",
+   "q": "What is the name of the traditional Korean fermented side dish made primarily from cabbage?",
+   "options": [
+    "Bibimbap",
+    "Bulgogi",
+    "Japchae",
+    "Kimchi"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 393,
+   "category": "Culture",
+   "q": "Which South Asian country celebrates the harvest festival known as Pongal?",
+   "options": [
+    "India",
+    "Bangladesh",
+    "Pakistan",
+    "Sri Lanka"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 394,
+   "category": "Culture",
+   "q": "What is the name of the famous French museum that houses the Mona Lisa?",
+   "options": [
+    "Pompidou",
+    "Louvre",
+    "Rodin",
+    "Orsay"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 395,
+   "category": "Culture",
+   "q": "Which African nation is renowned for its ancient rock art at the Tassili n'Ajjer plateau?",
+   "options": [
+    "Sudan",
+    "Morocco",
+    "Algeria",
+    "Egypt"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 396,
+   "category": "Culture",
+   "q": "What is the traditional Hawaiian dance that tells stories through hand movements and footwork?",
+   "options": [
+    "Ballet",
+    "Tango",
+    "Hula",
+    "Salsa"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 397,
+   "category": "Culture",
+   "q": "Which South American country is home to the world's highest waterfall, Angel Falls?",
+   "options": [
+    "Venezuela",
+    "Brazil",
+    "Peru",
+    "Colombia"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 398,
+   "category": "Culture",
+   "q": "What is the name of the Russian nesting dolls that open to reveal smaller dolls inside?",
+   "options": [
+    "Matryoshka",
+    "Samovar",
+    "Balalaika",
+    "Kremlin"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 399,
+   "category": "Culture",
+   "q": "Which Asian country's national sport is sepak takraw, a game similar to volleyball played with a rattan ball?",
+   "options": [
+    "Malaysia",
+    "Philippines",
+    "Vietnam",
+    "Thailand"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 400,
+   "category": "Culture",
+   "q": "What is the traditional Greek dish made of layered eggplant, minced meat, and béchamel sauce?",
+   "options": [
+    "Dolma",
+    "Souvlaki",
+    "Moussaka",
+    "Baklava"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 401,
+   "category": "Culture",
+   "q": "What is the name of the Brazilian martial art that combines dance, acrobatics, and music?",
+   "options": [
+    "Capoeira",
+    "Samba",
+    "Bossa Nova",
+    "Jiu-Jitsu"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 402,
+   "category": "Culture",
+   "q": "Which North American indigenous people are known for creating intricate beadwork and ledger art?",
+   "options": [
+    "Navajo",
+    "Sioux",
+    "Iroquois",
+    "Cherokee"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 403,
+   "category": "Culture",
+   "q": "What is the name of the ancient Chinese practice of arranging objects to achieve harmony and balance?",
+   "options": [
+    "Feng Shui",
+    "Tai Chi",
+    "Kung Fu",
+    "Qigong"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 404,
+   "category": "Culture",
+   "q": "Which country is famous for the traditional wooden footwear called clogs?",
+   "options": [
+    "Austria",
+    "Netherlands",
+    "Sweden",
+    "Poland"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 405,
+   "category": "Culture",
+   "q": "What is the primary spice used in the Indian dish vindaloo?",
+   "options": [
+    "Cinnamon",
+    "Mustard seed",
+    "Cardamom",
+    "Turmeric"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 406,
+   "category": "Food",
+   "q": "Which fruit is traditionally used to make traditional British black pudding?",
+   "options": [
+    "Apple",
+    "Blood",
+    "Fig",
+    "Blackcurrant"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 407,
+   "category": "Food",
+   "q": "What type of pasta translates to \"little worms\" in Italian?",
+   "options": [
+    "Bucatini",
+    "Spaghetti",
+    "Fusilli",
+    "Vermicelli"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 408,
+   "category": "Food",
+   "q": "Which cheese is known for its distinctive blue veins and strong flavor?",
+   "options": [
+    "Roquefort",
+    "Cheddar",
+    "Gouda",
+    "Mozzarella"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 409,
+   "category": "Food",
+   "q": "Saffron, the world's most expensive spice, is harvested from which plant?",
+   "options": [
+    "Turmeric root",
+    "Paprika pepper",
+    "Cinnamon bark",
+    "Crocus flower"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 410,
+   "category": "Food",
+   "q": "What is the main protein in the Japanese dish tempeh?",
+   "options": [
+    "Wheat",
+    "Soybeans",
+    "Rice",
+    "Tofu"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 411,
+   "category": "Food",
+   "q": "Which country is the origin of the dessert tiramisu?",
+   "options": [
+    "Spain",
+    "France",
+    "Italy",
+    "Greece"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 412,
+   "category": "Food",
+   "q": "In Mexican cuisine, what is the primary ingredient of a traditional mole sauce?",
+   "options": [
+    "Tomato",
+    "Avocado",
+    "Chocolate",
+    "Corn"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 413,
+   "category": "Food",
+   "q": "What type of bean is used to make traditional French cassoulet?",
+   "options": [
+    "Lima bean",
+    "Black bean",
+    "White navy bean",
+    "Kidney bean"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 414,
+   "category": "Food",
+   "q": "What grain is the staple base for the Korean dish bibimbap?",
+   "options": [
+    "Barley",
+    "Quinoa",
+    "Millet",
+    "Rice"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 415,
+   "category": "Food",
+   "q": "Which fruit is the key ingredient in the Caribbean drink rum punch?",
+   "options": [
+    "Guava",
+    "Lime",
+    "Mango",
+    "Pineapple"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 416,
+   "category": "Food",
+   "q": "What type of meat is traditionally used in a classic British shepherd's pie?",
+   "options": [
+    "Beef",
+    "Chicken",
+    "Lamb",
+    "Pork"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 417,
+   "category": "Food",
+   "q": "Which herb gives the distinctive flavor to the Greek sauce tzatziki?",
+   "options": [
+    "Basil",
+    "Dill",
+    "Cilantro",
+    "Mint"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 418,
+   "category": "Food",
+   "q": "What is the primary ingredient in the Indian dish paneer tikka?",
+   "options": [
+    "Lentils",
+    "Yogurt",
+    "Cheese",
+    "Tofu"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 419,
+   "category": "Food",
+   "q": "What type of rice is traditionally used for Spanish paella?",
+   "options": [
+    "Arborio",
+    "Bomba",
+    "Jasmine",
+    "Basmati"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 420,
+   "category": "Food",
+   "q": "What kind of meat is used in the German dish sauerbraten?",
+   "options": [
+    "Chicken",
+    "Venison",
+    "Pork",
+    "Beef"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 421,
+   "category": "Food",
+   "q": "Which spice gives curry its yellow color in many Indian recipes?",
+   "options": [
+    "Turmeric",
+    "Paprika",
+    "Saffron",
+    "Cumin"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 422,
+   "category": "Food",
+   "q": "What is the main ingredient in the Italian spread pesto?",
+   "options": [
+    "Basil",
+    "Spinach",
+    "Parsley",
+    "Arugula"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 423,
+   "category": "Food",
+   "q": "What type of dough is used to make the French pastry croissant?",
+   "options": [
+    "Phyllo",
+    "Shortcrust",
+    "Puff pastry",
+    "Choux"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 424,
+   "category": "Food",
+   "q": "Which fruit is the key flavor in the classic American dessert key lime pie?",
+   "options": [
+    "Grapefruit",
+    "Orange",
+    "Lemon",
+    "Lime"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 425,
+   "category": "Food",
+   "q": "Which cheese is traditionally used for the Italian dish lasagna?",
+   "options": [
+    "Brie",
+    "Gouda",
+    "Parmesan",
+    "Ricotta"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 426,
+   "category": "Food",
+   "q": "Which vegetable is the main ingredient in traditional borscht?",
+   "options": [
+    "Carrot",
+    "Cabbage",
+    "Potato",
+    "Beetroot"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 427,
+   "category": "Food",
+   "q": "What type of cheese is traditionally used to top a classic Greek salad?",
+   "options": [
+    "Ricotta",
+    "Gouda",
+    "Feta",
+    "Cheddar"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 428,
+   "category": "Food",
+   "q": "Which grain is used to make the Japanese noodle dish soba?",
+   "options": [
+    "Barley",
+    "Buckwheat",
+    "Rice",
+    "Wheat"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 429,
+   "category": "Food",
+   "q": "What fruit gives the traditional French dessert tarte Tatin its flavor?",
+   "options": [
+    "Peach",
+    "Apple",
+    "Plum",
+    "Pear"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 430,
+   "category": "Food",
+   "q": "Which nut is the primary ingredient in traditional marzipan?",
+   "options": [
+    "Almond",
+    "Cashew",
+    "Walnut",
+    "Pistachio"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 431,
+   "category": "Food",
+   "q": "Which fish is traditionally used in the Swedish dish gravlax?",
+   "options": [
+    "Trout",
+    "Haddock",
+    "Salmon",
+    "Cod"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 432,
+   "category": "Food",
+   "q": "What legume is the base for the Middle Eastern dip hummus?",
+   "options": [
+    "Peas",
+    "Chickpeas",
+    "Black beans",
+    "Lentils"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 433,
+   "category": "Food",
+   "q": "Which spice is the primary flavor in traditional Moroccan ras el hanout?",
+   "options": [
+    "Cardamom",
+    "Allspice",
+    "Cumin",
+    "Cinnamon"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 434,
+   "category": "Food",
+   "q": "What type of flour is used to make traditional Italian pizza crust?",
+   "options": [
+    "00 flour",
+    "Bread flour",
+    "Whole wheat flour",
+    "Rye flour"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 435,
+   "category": "Food",
+   "q": "Which fruit is the main ingredient in the Brazilian dessert brigadeiro?",
+   "options": [
+    "Mango",
+    "Strawberry",
+    "Passion fruit",
+    "Cocoa"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 436,
+   "category": "Food",
+   "q": "Which herb is essential for making the Mexican sauce salsa verde?",
+   "options": [
+    "Dill",
+    "Basil",
+    "Cilantro",
+    "Parsley"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 437,
+   "category": "Food",
+   "q": "What type of mushroom is traditionally used in French dish coq au vin?",
+   "options": [
+    "Cremini",
+    "Portobello",
+    "Shiitake",
+    "Button"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 438,
+   "category": "Food",
+   "q": "Which fruit gives the Indian dessert rasgulla its characteristic flavor?",
+   "options": [
+    "Coconut",
+    "Mango",
+    "Lemon",
+    "Cardamom"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 439,
+   "category": "Food",
+   "q": "What kind of sugar is used to make traditional Turkish delight?",
+   "options": [
+    "Brown sugar",
+    "Turbinado sugar",
+    "Granulated sugar",
+    "Powdered sugar"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 440,
+   "category": "Food",
+   "q": "Which oil is traditionally used to dress a classic Japanese sushi roll?",
+   "options": [
+    "Sesame oil",
+    "Olive oil",
+    "Canola oil",
+    "Peanut oil"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 441,
+   "category": "Food",
+   "q": "What type of cheese is used in the Greek dish saganaki?",
+   "options": [
+    "Kefalotyri",
+    "Halloumi",
+    "Chevre",
+    "Manchego"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 442,
+   "category": "Food",
+   "q": "Which grain is the base for the Ethiopian flatbread injera?",
+   "options": [
+    "Teff",
+    "Millet",
+    "Rice",
+    "Sorghum"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 443,
+   "category": "Food",
+   "q": "What fruit is the primary flavor in the French dessert clafoutis?",
+   "options": [
+    "Blueberry",
+    "Raspberry",
+    "Cherry",
+    "Apple"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 444,
+   "category": "Food",
+   "q": "Which spice gives the Indonesian dish rendang its characteristic heat?",
+   "options": [
+    "Chili pepper",
+    "Turmeric",
+    "Nutmeg",
+    "Paprika"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 445,
+   "category": "Food",
+   "q": "Which vegetable is the main ingredient in the Italian soup minestrone?",
+   "options": [
+    "Potato",
+    "Tomato",
+    "Zucchini",
+    "Carrot"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 446,
+   "category": "Food",
+   "q": "What type of nut is used to make the Middle Eastern confection baklava?",
+   "options": [
+    "Peanut",
+    "Hazelnut",
+    "Almond",
+    "Pistachio"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 447,
+   "category": "Food",
+   "q": "Which fruit is the key flavor in the traditional Hawaiian dessert haupia?",
+   "options": [
+    "Papaya",
+    "Mango",
+    "Pineapple",
+    "Coconut"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 448,
+   "category": "Food",
+   "q": "Which fruit is the primary ingredient in a classic French tarte aux fraises?",
+   "options": [
+    "Strawberry",
+    "Blackberry",
+    "Raspberry",
+    "Blueberry"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 449,
+   "category": "Food",
+   "q": "What grain is used to make the traditional Mexican beverage atole?",
+   "options": [
+    "Wheat",
+    "Barley",
+    "Cornmeal",
+    "Rice"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 450,
+   "category": "Food",
+   "q": "Which nut is the key ingredient in the Italian dessert gianduja?",
+   "options": [
+    "Walnut",
+    "Pistachio",
+    "Hazelnut",
+    "Almond"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 451,
+   "category": "Food",
+   "q": "Which herb gives the distinctive flavor to the Vietnamese soup pho?",
+   "options": [
+    "Mint",
+    "Star anise",
+    "Thai basil",
+    "Cilantro"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 452,
+   "category": "Food",
+   "q": "What kind of pepper is used to make the Hungarian spice mixture paprika?",
+   "options": [
+    "Capsicum baccatum",
+    "Capsicum annuum",
+    "Capsicum frutescens",
+    "Capsicum chinense"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 453,
+   "category": "Food",
+   "q": "What type of dough is used to make the Indian flatbread naan?",
+   "options": [
+    "Potato dough",
+    "Cornmeal dough",
+    "Yeast-leavened wheat dough",
+    "Rice flour batter"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 454,
+   "category": "Food",
+   "q": "Which fruit is the main ingredient in the classic Middle Eastern dessert baklava?",
+   "options": [
+    "Hazelnut",
+    "Walnut",
+    "Pistachio",
+    "Almond"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 455,
+   "category": "Music",
+   "q": "Which band recorded the hit song \"Bohemian Rhapsody\"?",
+   "options": [
+    "Led Zeppelin",
+    "The Beatles",
+    "Pink Floyd",
+    "Queen"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 456,
+   "category": "Music",
+   "q": "What is the term for a musical piece written for a solo violin accompanied by an orchestra?",
+   "options": [
+    "Sonata",
+    "Suite",
+    "Symphony",
+    "Concerto"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 457,
+   "category": "Music",
+   "q": "Which singer is known as the \"King of Pop\"?",
+   "options": [
+    "Michael Jackson",
+    "James Brown",
+    "Prince",
+    "Elvis Presley"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 458,
+   "category": "Music",
+   "q": "Which classical composer wrote the \"Moonlight Sonata\"?",
+   "options": [
+    "Ludwig van Beethoven",
+    "Franz Schubert",
+    "Wolfgang Amadeus Mozart",
+    "Johann Sebastian Bach"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 459,
+   "category": "Music",
+   "q": "In music notation, how much does a sharp symbol raise a note?",
+   "options": [
+    "Two half steps",
+    "A half step",
+    "A whole step",
+    "A quarter step"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 460,
+   "category": "Music",
+   "q": "Which instrument belongs to the brass family?",
+   "options": [
+    "Oboe",
+    "Violin",
+    "Trombone",
+    "Clarinet"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 461,
+   "category": "Music",
+   "q": "What genre is the group \"The Ramones\" most associated with?",
+   "options": [
+    "Jazz",
+    "Heavy metal",
+    "Punk rock",
+    "Country"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 462,
+   "category": "Music",
+   "q": "Which city is famously known as the birthplace of jazz?",
+   "options": [
+    "New Orleans",
+    "Los Angeles",
+    "Memphis",
+    "Chicago"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 463,
+   "category": "Music",
+   "q": "Who composed the opera \"The Marriage of Figaro\"?",
+   "options": [
+    "Richard Wagner",
+    "Wolfgang Amadeus Mozart",
+    "George Gershwin",
+    "Giacomo Puccini"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 464,
+   "category": "Music",
+   "q": "Which pop star released the album \"1989\"?",
+   "options": [
+    "Taylor Swift",
+    "Rihanna",
+    "Katy Perry",
+    "Adele"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 465,
+   "category": "Music",
+   "q": "What is the highest male singing voice called?",
+   "options": [
+    "Baritone",
+    "Alto",
+    "Bass",
+    "Tenor"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 466,
+   "category": "Music",
+   "q": "Which musical instrument uses a bow to produce sound?",
+   "options": [
+    "Trumpet",
+    "Saxophone",
+    "Flute",
+    "Cello"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 467,
+   "category": "Music",
+   "q": "Which band is known for the song \"Smells Like Teen Spirit\"?",
+   "options": [
+    "Soundgarden",
+    "Pearl Jam",
+    "Alice in Chains",
+    "Nirvana"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 468,
+   "category": "Music",
+   "q": "What is the term for a repeated musical phrase at the end of a piece?",
+   "options": [
+    "Intro",
+    "Coda",
+    "Bridge",
+    "Verse"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 469,
+   "category": "Music",
+   "q": "Which singer performed the theme song for the James Bond film \"Goldfinger\"?",
+   "options": [
+    "Celine Dion",
+    "Adele",
+    "Madonna",
+    "Shirley Bassey"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 470,
+   "category": "Music",
+   "q": "Which instrument is the primary focus of the piece \"The Four Seasons\"?",
+   "options": [
+    "Cello",
+    "Flute",
+    "Violin",
+    "Piano"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 471,
+   "category": "Music",
+   "q": "What does the abbreviation \"DJ\" stand for?",
+   "options": [
+    "Disc Jockey",
+    "Digital Jockey",
+    "Direct Jive",
+    "Dynamic Jazz"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 472,
+   "category": "Music",
+   "q": "Which band released the album \"Dark Side of the Moon\"?",
+   "options": [
+    "The Rolling Stones",
+    "The Who",
+    "The Doors",
+    "Pink Floyd"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 473,
+   "category": "Music",
+   "q": "What is the name of the wooden percussion instrument that consists of a set of tuned bars?",
+   "options": [
+    "Glockenspiel",
+    "Marimba",
+    "Timpani",
+    "Xylophone"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 474,
+   "category": "Music",
+   "q": "Which vocalist is famous for the hit \"Rolling in the Deep\"?",
+   "options": [
+    "Sia",
+    "Adele",
+    "Beyoncé",
+    "Lady Gaga"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 475,
+   "category": "Music",
+   "q": "Which music festival is held annually in the desert of Nevada?",
+   "options": [
+    "Glastonbury",
+    "Lollapalooza",
+    "Burning Man",
+    "Coachella"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 476,
+   "category": "Music",
+   "q": "Which legendary guitarist is known for the song \"Purple Haze\"?",
+   "options": [
+    "David Gilmour",
+    "Jimi Hendrix",
+    "Jimmy Page",
+    "Eric Clapton"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 477,
+   "category": "Music",
+   "q": "Which instrument is known for its distinctive sliding sound and is often used in blues music?",
+   "options": [
+    "Harmonica",
+    "Banjo",
+    "Slide guitar",
+    "Saxophone"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 478,
+   "category": "Music",
+   "q": "What is the term for a musical composition written for a choir without instrumental accompaniment?",
+   "options": [
+    "A cappella",
+    "Sonata",
+    "Concerto",
+    "Fugue"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 479,
+   "category": "Music",
+   "q": "Which singer released the hit single \"Shape of You\" in 2017?",
+   "options": [
+    "Bruno Mars",
+    "Sam Smith",
+    "Justin Timberlake",
+    "Ed Sheeran"
+   ],
+   "answer": 3,
+   "approved": true
+  },
+  {
+   "rid": 480,
+   "category": "Music",
+   "q": "Which classical composer is famous for the ballet \"The Nutcracker\"?",
+   "options": [
+    "Pyotr Ilyich Tchaikovsky",
+    "Igor Stravinsky",
+    "Johann Strauss II",
+    "Claude Debussy"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 481,
+   "category": "Music",
+   "q": "What is the name of the small, high-pitched percussion instrument that is shaken to produce a rattling sound?",
+   "options": [
+    "Triangle",
+    "Maracas",
+    "Cymbals",
+    "Tambourine"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 482,
+   "category": "Music",
+   "q": "In music theory, what does the term \"tempo\" refer to?",
+   "options": [
+    "Pitch range",
+    "Song structure",
+    "Speed of the beat",
+    "Loudness"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 483,
+   "category": "Music",
+   "q": "Which instrument belongs to the woodwind family and uses a double reed?",
+   "options": [
+    "Flute",
+    "Trumpet",
+    "Oboe",
+    "Clarinet"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 484,
+   "category": "Music",
+   "q": "Which pop artist performed the 2016 Super Bowl halftime show?",
+   "options": [
+    "Beyoncé",
+    "Adele",
+    "Lady Gaga",
+    "Coldplay"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 485,
+   "category": "Music",
+   "q": "What is the name of the musical scale that consists of five notes per octave?",
+   "options": [
+    "Pentatonic",
+    "Whole tone",
+    "Chromatic",
+    "Diatonic"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 486,
+   "category": "Music",
+   "q": "Which legendary singer was nicknamed \"The Queen of Soul\"?",
+   "options": [
+    "Diana Ross",
+    "Aretha Franklin",
+    "Whitney Houston",
+    "Celia Cruz"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 487,
+   "category": "Music",
+   "q": "Which instrument is primarily featured in the traditional Irish music group known as a \"bodhrán\"?",
+   "options": [
+    "Flute",
+    "Fiddle",
+    "Drum",
+    "Uilleann pipes"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 488,
+   "category": "Music",
+   "q": "What is the term for a short, recurring musical idea that is often used in film scores?",
+   "options": [
+    "Coda",
+    "Verse",
+    "Motive",
+    "Bridge"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 489,
+   "category": "Music",
+   "q": "What is the term for a vocal style that involves rapid, rhythmic spoken delivery over a beat?",
+   "options": [
+    "Scat singing",
+    "Rapping",
+    "Melisma",
+    "Yodeling"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 490,
+   "category": "Music",
+   "q": "Which singer is famous for the hit \"Bad Guy\" released in 2019?",
+   "options": [
+    "Billie Eilish",
+    "Dua Lipa",
+    "Lorde",
+    "Ariana Grande"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 491,
+   "category": "Music",
+   "q": "Which musical term indicates a gradual increase in loudness?",
+   "options": [
+    "Allegro",
+    "Crescendo",
+    "Fermata",
+    "Staccato"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 492,
+   "category": "Music",
+   "q": "Which instrument is a low-pitched brass instrument often used in orchestras and jazz bands?",
+   "options": [
+    "Baritone saxophone",
+    "French horn",
+    "Tuba",
+    "Trombone"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 493,
+   "category": "Music",
+   "q": "What is the name of the device that changes the pitch of a guitar's strings by raising or lowering its tension?",
+   "options": [
+    "Capo",
+    "Bridge",
+    "Pickguard",
+    "Fretboard"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 494,
+   "category": "Music",
+   "q": "Which genre is characterized by improvisation, swing rhythms, and often features a saxophone?",
+   "options": [
+    "Reggae",
+    "Jazz",
+    "Techno",
+    "Country"
+   ],
+   "answer": 1,
+   "approved": true
+  },
+  {
+   "rid": 495,
+   "category": "Music",
+   "q": "Which vocalist is known for the powerful ballad \"I Will Always Love You\"?",
+   "options": [
+    "Whitney Houston",
+    "Celine Dion",
+    "Mariah Carey",
+    "Tina Turner"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 496,
+   "category": "Music",
+   "q": "Which music award ceremony is presented annually by the Recording Academy?",
+   "options": [
+    "Grammy Awards",
+    "Billboard Music Awards",
+    "MTV Video Music Awards",
+    "American Music Awards"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 497,
+   "category": "Music",
+   "q": "Which instrument is a small, hand-held, stringed instrument often used in folk music?",
+   "options": [
+    "Ukulele",
+    "Lyre",
+    "Banjo",
+    "Mandolin"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 498,
+   "category": "Music",
+   "q": "Which British band released the hit single \"Wonderwall\" in 1995?",
+   "options": [
+    "The Verve",
+    "Radiohead",
+    "Oasis",
+    "Blur"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 499,
+   "category": "Music",
+   "q": "What musical term indicates a moderate speed, typically around 108–120 beats per minute?",
+   "options": [
+    "Largo",
+    "Presto",
+    "Andante",
+    "Allegro"
+   ],
+   "answer": 2,
+   "approved": true
+  },
+  {
+   "rid": 500,
+   "category": "Music",
+   "q": "Which instrument is a small, high-pitched woodwind that uses a single reed and is often featured in jazz solos?",
+   "options": [
+    "Saxophone",
+    "Clarinet",
+    "Flute",
+    "Oboe"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 501,
+   "category": "Music",
+   "q": "Which American singer released the debut album \"Songs in the Key of Life\"?",
+   "options": [
+    "Stevie Wonder",
+    "Michael Jackson",
+    "Prince",
+    "Billy Joel"
+   ],
+   "answer": 0,
+   "approved": true
+  },
+  {
+   "rid": 502,
+   "category": "Music",
+   "q": "What is the term for a song that tells a story, often about folk heroes or historical events?",
+   "options": [
+    "Requiem",
+    "Aria",
+    "Ballad",
+    "Sonata"
+   ],
+   "answer": 2,
+   "approved": true
+  }
+ ]
+}
