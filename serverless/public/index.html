@@ -37,6 +37,16 @@
         </div>
       </header>
 
+      <section id="entry-card" class="card entry-card hidden" aria-labelledby="entry-card-title">
+        <div id="entry-card-title" class="status-title">No entry yet</div>
+        <div id="entry-card-body">
+          <div class="muted small">Paid round entry <span id="entry-card-price"></span>. Tap Copy:</div>
+          <div class="entry-line"><code id="entry-card-cmd" class="copy-cmd"></code> <button id="entry-card-copy" class="primary small-btn" type="button">Copy</button></div>
+          <div class="muted small" id="entry-card-steps"></div>
+        </div>
+        <div id="entry-card-note" class="muted small hidden"></div>
+      </section>
+
       <section id="howto" class="card howto hidden" aria-labelledby="howto-title">
         <div id="howto-title" class="status-title">How it works</div>
         <ol class="steps">

@@ -54,7 +54,10 @@ Check health any time: `npx tgcloud status`, `npx tgcloud tasks` (queue + the `s
 - **Mini App look**: dark game-show theme of its own (same in Telegram light or dark mode), text wordmark filled from `BRAND_NAME` via the `state` endpoint, countdown ring that turns red in the last 3s, lobby screen (big prize, sponsor credit, player count, start countdown) and a results screen (winners with amounts, sponsor credit, confetti for winners) shown for 10 minutes after a game ends. Respects reduced motion. No external assets besides Telegram's own SDK script (a test enforces it).
 - **Sounds** are off by default; the speaker button in the header turns them on (saved in localStorage). All sounds are synthesized with Web Audio in `public/sound.js`: tick on the last 3 seconds, correct blip, wrong buzz, win sting.
 - **Sponsor, guided:** `/sponsor` anywhere moves to DM. Step 1: amount buttons (or `/sponsor 37`), then settings buttons with the prize after cut. Step 2: the exact `/tip AMOUNT USDC @vault` line to send in the group (with an Open the group button when Telegram gives a link). Step 3: forward Cwallet's "tip details" to the bot in DM. The bot replies "Done. Game #N is funded." Can't DM the user yet? The group gets a Start button that carries the amount (`start=sponsor_<micro>`).
-- **Entries, guided:** `/entry` shows the same 3 steps for a paid-round entry.
+- **Entries, guided:** `/entry` (first in the command menu, "Get an entry (0.25 USDC)", price from settings) and the **Get an entry** button both post a 3-step card: "1. Tap the line below. It copies.", the `/tip 0.25 USDC @vault` line alone on its own line, "2. Paste it here and send. Cwallet replies 'tipped'.", "3. Forward that reply to me in DM. Done." In the group it comes with an **Open DM** button (`t.me/<bot>?start=entry`); in DM step 2 says "in the game group". The vault account gets "You're the vault. Use a second account to test entries, or /set minpot 1 and a test round." instead (the parser refuses a tip to yourself).
+- **No dead ends:** `/balance` at 0 entries, `/play` with no entry, and "Pot is X. Needs Y." (`/startround`, `/pot`) each add one short line and a **Get an entry** button. The Mini App shows a "No entry yet" card with the line and a Copy button at the top when the player has 0 entries and no free game is on.
+- **Confused player helper** (`tgcloud/lib/helper.js`): a group message (not a command) that reads like a lost player gets one short threaded reply. Intents: how to join, how to pay entry, tip not credited, when a round starts (pot floor and live pot), how to sponsor, payouts, is it free, timer and question count, what Cwallet is. Plain-code NLP, no paid API: normalize (slang, repeated letters, typo fixes by edit distance), weighted intent features with an anchor each, fire at score 1.0, medium (0.7+) only on real questions and with a "Not it? /rules" line. Guardrails: only question-ish messages or ones naming the bot or game; 10 min per user per intent, 60 s per group; never while a game is running; ignores bots, forwards, replies to or @mentions of other people, and admins unless they @ the bot. All numbers come from settings. Toggle: `/set helper on|off` or the Helper button in `/settings` (default on).
+  - **Privacy mode:** Telegram only shows a bot every group message if it is a group admin or its privacy mode is off (@BotFather > Bot Settings > Group Privacy > Turn off). Otherwise it sees only commands, @mentions and replies to it, and the helper only works when people @ it or reply to it. The test bot is an admin, so it sees everything.
 - **Failures say what to do:** a forward not from the wallet bot, a pasted copy, or a tip that isn't one USDC tip to the vault each get a plain fix plus "an admin can /credit or /fund". DM only; the group never hears it.
 
 ## How it plays
@@ -80,10 +83,10 @@ Check health any time: `npx tgcloud status`, `npx tgcloud tasks` (queue + the `s
 The bot never sends money. It posts `/tip` lines; an admin sends them from the vault and marks them paid.
 
 ## Commands
-Players: `/play` `/sponsor [AMOUNT]` `/entry` `/rules` `/balance` (`/pot` hidden).
+Players: `/entry` `/play` `/sponsor [AMOUNT]` `/rules` `/balance` (`/pot` hidden). The player menu is set for everyone and for the game group; the game group's admins get the admin list.
 Admins: `/settings` (buttons) `/adminhelp` `/welcome` `/startround` `/testround` `/cancelgame ID` `/fund ID` (backup when a sponsor's confirmation can't be read; check the vault first) `/credit @user AMOUNT` (entry backup) `/pending` `/markpaid ID` or `/markpaid gGAME` `/settings` `/set KEY VALUE` `/setup` `/chatid`.
 
-`/set` keys: `vault`, `vaultname`, `vaultnames` (clear), `cut` (percent), `price`, `minpot`, `sponsormin`, `floor`, `lobby` (seconds), `minplayers`, `seconds` (per question, 5-60), `newcutoff`, `mode` (`chat`|`miniapp`), `miniapp` (short name or `none`), `paidtopic`, `paidq`, `admin ID`, `unadmin ID`, `walletbot`.
+`/set` keys: `vault`, `vaultname`, `vaultnames` (clear), `cut` (percent), `price`, `minpot`, `sponsormin`, `floor`, `lobby` (seconds), `minplayers`, `seconds` (per question, 5-60), `newcutoff`, `mode` (`chat`|`miniapp`), `miniapp` (short name or `none`), `paidtopic`, `paidq`, `admin ID`, `unadmin ID`, `walletbot`, `helper` (`on`|`off`).
 
 ## Cwallet confirmation format
 Players and sponsors pay with Cwallet's own command, pasted in the group: `/tip AMOUNT TOKEN @vault` (per Cwallet's docs: `/tip TokenAmount TokenName @username1 @username2`, each tagged user gets the amount). The bot shows that exact line, filled from settings, in a tap-to-copy code span. No memo or tag is needed: a tip is matched by who forwards the confirmation, and by their open sponsor game if they have one.
@@ -109,6 +112,7 @@ tgcloud/
     adminMenu.js       /settings buttons (uses the same applySetting as /set)
     engine.js          game flow; takes deps, no sdk import, fully tested
     commands.js        text commands
+    helper.js          confused player helper (intent scoring, guardrails)
     store.js, deps.js  the only modules that touch the sdk
     scoring.js prizes.js money.js tipParser.js accounts.js sponsorSetup.js questions.js texts.js config.js
     questionBank.js    generated from ../data/questions.json: npm run bank
@@ -118,7 +122,7 @@ tests/                 node:test, no npm deps: npm test
 
 ## Tests
 ```bash
-npm test     # node --test, 55 tests: scoring, splits + floor, ties, cut math, parser (exact Cwallet string), full engine runs on an in-memory store, copy and module rules
+npm test     # node --test, 104 tests: scoring, splits + floor, ties, cut math, parser (exact Cwallet string), full engine runs on an in-memory store, copy and module rules, helper intents (typos, slang, negatives), cooldowns and toggle, entry flow
 ```
 
 ## Not ported yet

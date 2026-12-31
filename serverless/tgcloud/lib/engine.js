@@ -591,6 +591,34 @@ export async function sweep(deps) {
 
 // ---------------------------------------------------------------- paid rounds
 
+/** Inline row with the "Get an entry" button (callback en). */
+export function getEntryRow() {
+  return [{ text: T.GET_ENTRY, callback_data: 'en' }];
+}
+
+/**
+ * The 3-step entry card for /entry, /start entry and the Get an entry button. In the group it says
+ * "paste it here" and carries an Open DM button for step 3. The vault account gets told it can't tip itself.
+ * Returns { text, extra }.
+ */
+export async function entryCard(deps, from, chat) {
+  const s = await settings(deps);
+  if (T.isVault(from, s)) return { text: T.VAULT_SELF, extra: {} };
+  const inGroup = chat?.type === 'group' || chat?.type === 'supergroup';
+  const extra = {};
+  if (inGroup) {
+    const dm = await botLink(deps, 'entry');
+    if (dm) extra.reply_markup = { inline_keyboard: [[{ text: 'Open DM', url: dm }]] };
+  }
+  return { text: T.entryText(s, { inGroup }), extra };
+}
+
+/** Whole entries this user can spend right now. */
+export async function entriesOf(deps, userId, s) {
+  const u = userId ? await deps.store.getUser(userId) : null;
+  return Math.floor((u?.balanceMicro ?? 0) / s.entryPriceMicro);
+}
+
 export async function paidRoundStatus(deps) {
   const s = await settings(deps);
   const users = await deps.store.usersWithBalance(s.entryPriceMicro);
@@ -605,7 +633,7 @@ export async function startPaidRound(deps) {
   if (!group) return { ok: false, text: 'No game group yet.' };
   if ((await deps.store.findGames({ status: [...ACTIVE, 'starting'] })).length) return { ok: false, text: 'A game is already going.' };
   const { s, eligible, pot, ready } = await paidRoundStatus(deps);
-  if (!ready) return { ok: false, text: `Pot is ${T.money(pot.prizeMicro, s.token)}. Needs ${T.money(s.minPotMicro, s.token)}.` };
+  if (!ready) return { ok: false, code: 'pot', text: `Pot is ${T.money(pot.prizeMicro, s.token)}. Needs ${T.money(s.minPotMicro, s.token)}.` };
   const g = await deps.store.createGame({
     kind: 'paid', status: 'starting', chatId: group, winMode: 'top', tieRule: 'split', maxPlayers: 0,
     questionCount: s.paidQuestions, topic: s.paidTopic, amountMicro: pot.grossMicro, cutMicro: pot.cutMicro, prizeMicro: pot.prizeMicro,
@@ -752,7 +780,14 @@ export async function playerView(deps, user, gameIdHint) {
     const last = await deps.store.getLastFinished();
     if (last && deps.now() - Number(last.at) < RESULTS_SHOW_MS) g = await deps.store.getGame(last.gameId);
   }
-  const base = { brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, secondsPerQuestion: T.secs(s), entry: T.entryCopy(s), me: { id: user?.id ?? null, username: user?.username ?? null } };
+  const myEntries = user?.id ? await entriesOf(deps, user.id, s) : 0;
+  const vault = T.isVault(user, s);
+  const base = {
+    brand: BRAND_NAME, freeLine: T.FREE_TO_PLAY, secondsPerQuestion: T.secs(s), entry: T.entryCopy(s),
+    me: { id: user?.id ?? null, username: user?.username ?? null, entries: myEntries, isVault: vault },
+    // Top-of-screen entry card: shown to someone with no entry (the vault gets the plain note instead).
+    entryCard: T.entryCopy(s) && myEntries === 0 ? (vault ? { note: T.VAULT_SELF } : { ...T.entryCopy(s), steps: 'Paste it in the game group and send. Then forward Cwallet\'s "tipped" reply to me in DM.' }) : null,
+  };
   if (!g) return { ...base, game: null };
   const player = user ? await deps.store.getPlayer(g.id, user.id) : null;
   const now = deps.now();

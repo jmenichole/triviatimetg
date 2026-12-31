@@ -274,6 +274,22 @@
     if (s.secondsPerQuestion) $('howto-secs').textContent = String(s.secondsPerQuestion);
     show('howto-entry', !!s.entry);
     if (s.entry) { $('howto-entry-price').textContent = s.entry.price; $('howto-entry-cmd').textContent = s.entry.command; }
+    // Top card for someone with no entry: the /tip line with a Copy button (the vault gets a plain note).
+    var ec = s.entryCard;
+    var gNow = s.game;
+    var showEntry = !!ec && !(gNow && gNow.joined && gNow.status === 'running') && !(gNow && gNow.kind && gNow.kind !== 'paid' && gNow.status !== 'finished');
+    show('entry-card', showEntry);
+    if (showEntry) {
+      show('entry-card-body', !ec.note);
+      show('entry-card-note', !!ec.note);
+      if (ec.note) { $('entry-card-title').textContent = 'Heads up'; $('entry-card-note').textContent = ec.note; }
+      else {
+        $('entry-card-title').textContent = 'No entry yet';
+        $('entry-card-price').textContent = ec.price;
+        $('entry-card-cmd').textContent = ec.command;
+        $('entry-card-steps').textContent = ec.steps || '';
+      }
+    }
     $('free-line').textContent = s.freeLine || '';
     var g = s.game;
     $('my-score').textContent = g ? String(g.myScore) : '0';
@@ -392,22 +408,26 @@
   });
 
   $('howto-ok').addEventListener('click', function () { howto(false); });
-  // Copy the entry command. Clipboard API first, a hidden textarea as the fallback for older webviews.
-  $('howto-entry-copy').addEventListener('click', function () {
-    var cmd = $('howto-entry-cmd').textContent;
-    var btn = $('howto-entry-copy');
-    function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(cmd).then(done, fallback);
-    } else fallback();
-    function fallback() {
-      var ta = document.createElement('textarea');
-      ta.value = cmd; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) { /* user can still long-press the text */ }
-      document.body.removeChild(ta);
-    }
-  });
+  // Copy an entry command. Clipboard API first, a hidden textarea as the fallback for older webviews.
+  function wireCopy(btnId, cmdId) {
+    $(btnId).addEventListener('click', function () {
+      var cmd = $(cmdId).textContent;
+      var btn = $(btnId);
+      function done() { btn.textContent = 'Copied'; haptic('success'); setTimeout(function () { btn.textContent = 'Copy'; }, 1500); }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = cmd; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { /* user can still long-press the text */ }
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(done, fallback);
+      } else fallback();
+    });
+  }
+  wireCopy('howto-entry-copy', 'howto-entry-cmd');
+  wireCopy('entry-card-copy', 'entry-card-cmd');
   $('howto-open').addEventListener('click', function () {
     howto(true);
     try { window.scrollTo(0, 0); } catch (e) { /* fine */ }

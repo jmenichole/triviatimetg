@@ -47,6 +47,15 @@ export const store = {
     await kv.set('last_finished', ref);
   },
 
+  // ---- helper cooldowns (kv with ttl: survives restarts, expires on its own)
+  async cooldownActive(key) {
+    return (await kv.get(key)) !== null;
+  },
+  /** Atomic: true only for the caller that started the cooldown. */
+  async claimCooldown(key, seconds) {
+    return await kv.add(key, 1, { ttl: seconds });
+  },
+
   // ---- users and entry balances
   async upsertUser({ id, username, name }) {
     const now = Date.now();

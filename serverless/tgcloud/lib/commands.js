@@ -2,6 +2,7 @@
 // Text commands. Pure routing over the engine, so tests can drive it with a fake deps.
 
 import { mainKeyboard, mainText } from './adminMenu.js';
+import { DEFAULTS } from './config.js';
 import { BRAND_NAME } from './brand.js';
 import * as E from './engine.js';
 import { bpsToPercent, formatAmount, parseAmount, percentToBps } from './money.js';
@@ -17,30 +18,41 @@ export function parseCommand(text, botUsername) {
   return { cmd: m[1].toLowerCase(), args: rest ? rest.split(/\s+/) : [], rest };
 }
 
-export const PLAYER_COMMANDS = [
-  { command: 'play', description: 'Open the game' },
-  { command: 'sponsor', description: 'Sponsor a free game (from 10 USDC)' },
-  { command: 'entry', description: 'How to get a paid round entry' },
-  { command: 'rules', description: 'How it works' },
-  { command: 'balance', description: 'Your entry balance' },
-];
-export const ADMIN_COMMANDS = [
-  ...PLAYER_COMMANDS,
-  { command: 'settings', description: 'Settings (buttons)' },
-  { command: 'adminhelp', description: 'Admin cheat sheet' },
-  { command: 'welcome', description: 'Post and pin the how-to-play post' },
-  { command: 'testround', description: 'Free test game' },
-  { command: 'startround', description: 'Start a paid round' },
-  { command: 'pending', description: 'Unpaid payout lines' },
-  { command: 'markpaid', description: 'Mark a payout paid' },
-];
+/** Player menu. The entry line carries the live price. */
+export function playerCommands(s) {
+  return [
+    { command: 'entry', description: `Get an entry (${formatAmount(s.entryPriceMicro)} ${s.token})` },
+    { command: 'play', description: 'Open the game' },
+    { command: 'sponsor', description: `Sponsor a free game (from ${formatAmount(s.sponsorMinMicro)} ${s.token})` },
+    { command: 'rules', description: 'How it works' },
+    { command: 'balance', description: 'Your entry balance' },
+  ];
+}
+export const PLAYER_COMMANDS = playerCommands(DEFAULTS);
+export function adminCommands(s) {
+  return [
+    ...playerCommands(s),
+    { command: 'settings', description: 'Settings (buttons)' },
+    { command: 'adminhelp', description: 'Admin cheat sheet' },
+    { command: 'welcome', description: 'Post and pin the how-to-play post' },
+    { command: 'testround', description: 'Free test game' },
+    { command: 'startround', description: 'Start a paid round' },
+    { command: 'pending', description: 'Unpaid payout lines' },
+    { command: 'markpaid', description: 'Mark a payout paid' },
+  ];
+}
+export const ADMIN_COMMANDS = adminCommands(DEFAULTS);
 
 const ADMIN_ONLY = new Set(['startround', 'testround', 'cancelgame', 'fund', 'credit', 'pending', 'markpaid', 'settings', 'set', 'chatid', 'welcome', 'adminhelp']);
 
-/** Command menus: players everywhere, the admin list for the game group's admins. */
+/** Command menus: players everywhere and in the game group, the admin list for the group's admins. */
 export async function registerCommands(deps, chatId) {
-  await deps.api.setMyCommands({ commands: PLAYER_COMMANDS }).catch(() => undefined);
-  if (chatId) await deps.api.setMyCommands({ commands: ADMIN_COMMANDS, scope: { type: 'chat_administrators', chat_id: chatId } }).catch(() => undefined);
+  const s = await E.settings(deps);
+  await deps.api.setMyCommands({ commands: playerCommands(s) }).catch(() => undefined);
+  if (chatId) {
+    await deps.api.setMyCommands({ commands: playerCommands(s), scope: { type: 'chat', chat_id: chatId } }).catch(() => undefined);
+    await deps.api.setMyCommands({ commands: adminCommands(s), scope: { type: 'chat_administrators', chat_id: chatId } }).catch(() => undefined);
+  }
 }
 
 /** Group /sponsor: run the setup in DM. If I can't DM them yet, hand them a button that opens it. */
@@ -152,12 +164,18 @@ export async function applySetting(deps, key, value, rest) {
     case 'unadmin':
       await save({ adminIds: s.adminIds.map(Number).filter((x) => x !== int) });
       return `Admin removed: ${int}`;
+    case 'helper': {
+      const v = String(value ?? '').toLowerCase();
+      if (v !== 'on' && v !== 'off') return 'Usage: /set helper on|off';
+      await save({ helperOn: v === 'on' });
+      return v === 'on' ? 'Helper: on. I answer lost players in the group.' : 'Helper: off.';
+    }
     case 'walletbot':
       if (!value) return 'Usage: /set walletbot cctip_bot';
       await save({ walletBot: value.replace(/^@/, '').toLowerCase() });
       return `Wallet bot: @${T.esc(value.replace(/^@/, ''))}`;
     default:
-      return 'Keys: vault, vaultname, vaultnames, cut, price, minpot, sponsormin, floor, lobby, minplayers, seconds, newcutoff, mode, miniapp, paidtopic, paidq, admin, unadmin, walletbot';
+      return 'Keys: vault, vaultname, vaultnames, cut, price, minpot, sponsormin, floor, lobby, minplayers, seconds, newcutoff, mode, miniapp, paidtopic, paidq, admin, unadmin, walletbot, helper';
   }
 }
 
@@ -173,6 +191,7 @@ export function settingsText(s, group) {
     `Lobby: ${s.lobbySeconds}s · ${Math.round(s.questionMs / 1000)}s per question`,
     `New-account cutoff: ${s.newAccountIdCutoff || 'off'}`,
     `Mode: ${s.mode}${s.miniAppShortName ? ` (${T.esc(s.miniAppShortName)})` : ''}`,
+    `Helper: ${s.helperOn === false ? 'off' : 'on'}`,
     '',
     'Change with /set KEY VALUE, for example <code>/set cut 7</code>.',
   ].join('\n');
@@ -212,7 +231,8 @@ export async function handleCommand(deps, msg) {
         return true;
       }
       if (p === 'entry') {
-        await reply(deps, msg, T.entryText(s));
+        const card = await E.entryCard(deps, from, msg.chat);
+        await reply(deps, msg, card.text, card.extra);
         return true;
       }
       if ((m = /^sponsor(?:_(\d+))?$/.exec(p))) {
@@ -224,12 +244,8 @@ export async function handleCommand(deps, msg) {
       return true;
     }
     case 'entry': {
-      const extra = {};
-      if (inGroup) {
-        const dm = await E.botLink(deps, 'entry');
-        if (dm) extra.reply_markup = { inline_keyboard: [[{ text: 'Open DM', url: dm }]] };
-      }
-      await reply(deps, msg, T.entryText(s), extra);
+      const card = await E.entryCard(deps, from, msg.chat);
+      await reply(deps, msg, card.text, card.extra);
       return true;
     }
     case 'help':
@@ -238,12 +254,21 @@ export async function handleCommand(deps, msg) {
       else await reply(deps, msg, T.rulesText(s), await E.rulesKeyboard(deps));
       return true;
     case 'play': {
+      const none = (await E.entriesOf(deps, from.id, s)) === 0;
+      const rows = [];
+      let text;
       if (s.mode !== 'miniapp') {
-        await reply(deps, msg, 'Games run right here in the chat. Tap Join on the lobby post, then tap your answers.');
-        return true;
+        text = 'Games run right here in the chat. Tap Join on the lobby post, then tap your answers.';
+      } else {
+        const link = await E.miniAppLink(deps, s, null);
+        text = `Open ${BRAND_NAME}:`;
+        if (link) rows.push([{ text: 'Play', url: link }]);
       }
-      const link = await E.miniAppLink(deps, s, null);
-      await reply(deps, msg, `Open ${BRAND_NAME}:`, link ? { reply_markup: { inline_keyboard: [[{ text: 'Play', url: link }]] } } : {});
+      if (none) {
+        text += `\nSponsored games are free. Paid rounds need an entry. ${T.NO_ENTRY_LINE}`;
+        rows.push(E.getEntryRow());
+      }
+      await reply(deps, msg, text, rows.length ? { reply_markup: { inline_keyboard: rows } } : {});
       return true;
     }
     case 'sponsor': {
@@ -260,12 +285,17 @@ export async function handleCommand(deps, msg) {
     case 'balance': {
       const u = await deps.store.getUser(from.id);
       const bal = u?.balanceMicro ?? 0;
-      await reply(deps, msg, `Balance: ${T.money(bal, s.token)} (${Math.floor(bal / s.entryPriceMicro)} entr${Math.floor(bal / s.entryPriceMicro) === 1 ? 'y' : 'ies'}).`);
+      const n = Math.floor(bal / s.entryPriceMicro);
+      const line = `Balance: ${T.money(bal, s.token)} (${n} entr${n === 1 ? 'y' : 'ies'}).`;
+      if (n === 0) await reply(deps, msg, `${line}\n${T.NO_ENTRY_LINE}`, { reply_markup: { inline_keyboard: [E.getEntryRow()] } });
+      else await reply(deps, msg, line);
       return true;
     }
     case 'pot': {
       const st = await E.paidRoundStatus(deps);
-      await reply(deps, msg, `Pot: ${T.money(st.pot.prizeMicro, s.token)} from ${st.eligible.length} entr${st.eligible.length === 1 ? 'y' : 'ies'}. Starts at ${T.money(s.minPotMicro, s.token)}.`);
+      const text = `Pot: ${T.money(st.pot.prizeMicro, s.token)} from ${st.eligible.length} entr${st.eligible.length === 1 ? 'y' : 'ies'}. Starts at ${T.money(s.minPotMicro, s.token)}.`;
+      if (st.ready) await reply(deps, msg, text);
+      else await reply(deps, msg, `${text}\nNeeds more entries. Tap Get an entry.`, { reply_markup: { inline_keyboard: [E.getEntryRow()] } });
       return true;
     }
     case 'setup': {
@@ -289,7 +319,8 @@ export async function handleCommand(deps, msg) {
       return true;
     case 'startround': {
       const r = await E.startPaidRound(deps);
-      await reply(deps, msg, r.text);
+      if (r.code === 'pot') await reply(deps, msg, `${r.text}\nNeeds more entries. Tap Get an entry.`, { reply_markup: { inline_keyboard: [E.getEntryRow()] } });
+      else await reply(deps, msg, r.text);
       return true;
     }
     case 'testround': {

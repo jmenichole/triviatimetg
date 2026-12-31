@@ -12,6 +12,14 @@ export function memStore(clock) {
     async getGroup() { return st.group; },
     async setGroup(id) { st.group = id; },
     async getWelcome() { return clone(st.welcome); },
+    async cooldownActive(key) { const until = st.cooldowns?.get(key); return until !== undefined && until > clock.now(); },
+    async claimCooldown(key, seconds) {
+      st.cooldowns ??= new Map();
+      const until = st.cooldowns.get(key);
+      if (until !== undefined && until > clock.now()) return false;
+      st.cooldowns.set(key, clock.now() + seconds * 1000);
+      return true;
+    },
     async setWelcome(ref) { st.welcome = clone(ref); },
     async getLastFinished() { return clone(st.lastFinished ?? null); },
     async setLastFinished(ref) { st.lastFinished = clone(ref); },

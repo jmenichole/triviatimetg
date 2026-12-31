@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Buttons: sponsor amount (sa:), sponsor setup (sp:), lobby join (j:), in-chat answers (a:),
-// admin settings menu (st:).
+// admin settings menu (st:), Get an entry (en).
 
 import { api } from 'sdk';
 import { settingsButton } from '../lib/adminMenu.js';
 import { deps } from '../lib/deps.js';
-import { joinGame, sponsorButton, startSponsorDraft, submitAnswer } from '../lib/engine.js';
+import { entryCard, joinGame, sponsorButton, startSponsorDraft, submitAnswer } from '../lib/engine.js';
 import { answerToast } from '../lib/texts.js';
 
 export default async function (cq) {
@@ -24,6 +24,11 @@ export default async function (cq) {
       const r = await settingsButton(deps, cq);
       text = r.text;
       alert = !!r.alert;
+    } else if (data === 'en') {
+      const chat = cq.message?.chat ?? { id: cq.from.id, type: 'private' };
+      const card = await entryCard(deps, cq.from, chat);
+      await api.sendMessage({ chat_id: chat.id, text: card.text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...card.extra }).catch(() => undefined);
+      text = 'Entry steps are up.';
     } else if ((m = /^j:(\d+)$/.exec(data))) {
       const r = await joinGame(deps, Number(m[1]), cq.from);
       text = r.text;

@@ -46,6 +46,8 @@ export const DEFAULTS = Object.freeze({
   mode: 'chat',
   /** Short name from BotFather /newapp. Empty: use the Main Mini App link. */
   miniAppShortName: '',
+  /** Confused player helper: answers lost players in the group (lib/helper.js). /set helper on|off. */
+  helperOn: true,
 });
 
 export const SPONSOR_OPTIONS = Object.freeze({

@@ -4,6 +4,7 @@
 // Legal and money lines stay plain.
 
 import { BRAND_NAME } from './brand.js';
+import { QUESTION_MAX, QUESTION_MIN } from './config.js';
 import { bpsToPercent, formatAmount } from './money.js';
 
 export const FREE_TO_PLAY = 'Free to play. No purchase necessary.';
@@ -127,8 +128,8 @@ export function rulesText(s) {
     'Be that someone: /sponsor. It hands you your exact /tip line.',
     '',
     '<b>Paid rounds</b>',
-    `Entry: ${money(s.entryPriceMicro, s.token)}. Tap to copy, paste in the group:`,
-    copyBlock(s.entryPriceMicro, s),
+    `Entry: ${money(s.entryPriceMicro, s.token)}. Paste this in the group:`,
+    `${copyBlock(s.entryPriceMicro, s)} (tap it to copy)`,
     "Then forward Cwallet's reply to me. That's your receipt.",
     '',
     'An admin pays winners from the vault. Fine print: /rules full',
@@ -157,8 +158,8 @@ export function rulesFullText(s) {
     ]),
     '',
     '<b>Paid rounds</b>',
-    `Entry: ${money(s.entryPriceMicro, s.token)}. Tap to copy, paste it in the group:`,
-    copyBlock(s.entryPriceMicro, s),
+    `Entry: ${money(s.entryPriceMicro, s.token)}. Paste this in the group:`,
+    `${copyBlock(s.entryPriceMicro, s)} (tap it to copy)`,
     more([
       'Then forward the Cwallet confirmation to me. Bots cannot see other bots, so the forward is your receipt.',
       `Starts at a ${money(s.minPotMicro, s.token)} pot. Pot = entries minus ${bpsToPercent(s.cutBps)}% house cut.`,
@@ -217,20 +218,33 @@ export function fundText(g, s) {
   ].join('\n');
 }
 
-/** Paid-round entry steps (/entry, /start entry). */
-export function entryText(s) {
+/** The "Get an entry" button label, everywhere it shows. */
+export const GET_ENTRY = 'Get an entry';
+
+/** True when this Telegram user is the vault account (tipping yourself is refused by the parser). */
+export function isVault(from, s) {
+  const vault = String(s.vaultUsername ?? '').trim().replace(/^@/, '').toLowerCase();
+  return !!vault && String(from?.username ?? '').toLowerCase() === vault;
+}
+
+export const VAULT_SELF = "You're the vault. Use a second account to test entries, or /set minpot 1 and a test round.";
+
+/**
+ * Paid-round entry card (/entry, the Get an entry button, /start entry). Three steps, the copy line
+ * alone on its own line. `inGroup`: step 2 says "here" in the group, names the group in a DM.
+ */
+export function entryText(s, { inGroup = false } = {}) {
   return [
     `<b>Paid round entry: ${money(s.entryPriceMicro, s.token)}</b>`,
-    '',
-    '<b>Step 1.</b> Tap to copy, paste it in the game group:',
+    '1. Tap the line below. It copies.',
     copyBlock(s.entryPriceMicro, s),
-    '<b>Step 2.</b> Cwallet answers with "tipped". Forward that to me in DM. It is your receipt.',
-    '<b>Step 3.</b> I credit your balance. Check it with /balance.',
-    '',
-    'When an admin starts a paid round, everyone with an entry is in.',
-    'Extra credit carries over. Nobody wins or it gets cancelled: entry comes back.',
+    `2. Paste it ${inGroup ? 'here' : 'in the game group'} and send. Cwallet replies "tipped".`,
+    '3. Forward that reply to me in DM. Done.',
   ].join('\n');
 }
+
+/** One short nudge under /balance, /play and "pot needs X" when the person has no entry. */
+export const NO_ENTRY_LINE = 'No entry yet. Tap Get an entry.';
 
 /** A forward that is not from the wallet bot, or a pasted copy of a confirmation. */
 export function walletHint(kind, s) {
@@ -364,4 +378,52 @@ export function answerToast(code, option) {
     already: 'You already answered.',
     invalid: 'Invalid option.',
   }[code] || 'Nope.';
+}
+
+// ---------------------------------------------------------------- confused player helper
+
+/**
+ * One short answer per helper intent (lib/helper.js). Every number comes from settings `s`;
+ * `ctx` carries live facts (round_start: potMicro, entries, ready, lobby).
+ */
+export function helperText(intent, s, ctx = {}) {
+  const entry = money(s.entryPriceMicro, s.token);
+  switch (intent) {
+    case 'join':
+      return s.mode === 'miniapp'
+        ? `When a lobby drops, tap Play on it (or /play) and hit Join. Sponsored games are free. Paid rounds need a ${entry} entry: /entry`
+        : `When a lobby drops in here, tap Join, then tap your answers. Sponsored games are free. Paid rounds need a ${entry} entry: /entry`;
+    case 'pay_entry':
+      return [
+        `Entry is ${entry}. Tap the line to copy, paste it here, send:`,
+        copyBlock(s.entryPriceMicro, s),
+        `Then forward Cwallet's "tipped" reply to me in DM. That's your receipt.`,
+      ].join('\n');
+    case 'entry_missing':
+      return [
+        "I can't see Cwallet's messages, so a tip only counts once you show me.",
+        `Forward Cwallet's "tipped" reply to me in DM, then check /balance.`,
+        'Did that and still nothing? An admin can /credit you.',
+      ].join('\n');
+    case 'round_start': {
+      const lines = [];
+      if (ctx.lobby) lines.push('A lobby is open right now. Tap Join on it.');
+      lines.push(`Paid round can start once the prize pot hits ${money(s.minPotMicro, s.token)}. An admin kicks it off.`);
+      if (ctx.potMicro !== undefined) lines.push(`Pot right now: ${money(ctx.potMicro, s.token)} from ${ctx.entries ?? 0} entr${ctx.entries === 1 ? 'y' : 'ies'}. Get one: /entry`);
+      lines.push('Sponsored games start when someone sponsors one: /sponsor');
+      return lines.join('\n');
+    }
+    case 'sponsor':
+      return `Put up ${money(s.sponsorMinMicro, s.token)} or more and the group plays for it, free. /sponsor walks you through it and hands you your exact /tip line. Under ${s.minPlayers} players, you get it all back.`;
+    case 'payouts':
+      return `Winners get paid in ${esc(s.token)} from the vault. An admin sends it with Cwallet after results post. Not instant, not automatic. House cut is ${bpsToPercent(s.cutBps)}% on paid rounds, sponsor's call on sponsored games. Nothing after a while? Ping an admin.`;
+    case 'free':
+      return `Sponsored games are free. ${FREE_TO_PLAY} Paid rounds take a ${entry} entry: /entry`;
+    case 'timer':
+      return `${secs(s)}s per question, first tap counts. Paid rounds are ${s.paidQuestions} questions. Sponsored games run ${QUESTION_MIN}-${QUESTION_MAX}, the lobby post says how many.`;
+    case 'cwallet':
+      return `Cwallet is the Telegram wallet bot the tips run through: @${esc(s.walletBot)}. Start it and it walks you through adding ${esc(s.token)}. Not financial advice, just plumbing.`;
+    default:
+      return 'Quick version: /rules';
+  }
 }

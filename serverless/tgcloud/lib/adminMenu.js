@@ -52,6 +52,13 @@ export const MENU = {
     key: 'newcutoff',
     value: (v, s) => (v === 'off' ? '0' : String(s.newAccountIdCutoff || DEFAULTS.newAccountIdCutoff)),
   },
+  help: {
+    label: 'Helper',
+    now: (s) => (s.helperOn === false ? 'off' : 'on'),
+    choices: () => [{ v: 'on', text: 'On' }, { v: 'off', text: 'Off' }],
+    is: (s, v) => (v === 'on' ? s.helperOn !== false : s.helperOn === false),
+    key: 'helper',
+  },
 };
 
 const btn = (text, data) => ({ text, callback_data: data });
@@ -63,6 +70,7 @@ export function mainKeyboard(s) {
       [b('cut'), b('smin')],
       [b('minp'), b('secs')],
       [b('mode'), b('newc')],
+      [b('help')],
       [btn('Post welcome', 'st:do:welcome'), btn('Test round', 'st:do:test')],
       [btn('Cancel game', 'st:do:cancel'), btn('Close', 'st:close')],
     ],

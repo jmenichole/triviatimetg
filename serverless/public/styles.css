@@ -202,3 +202,8 @@ body {
   .confetti { display: none; }
 }
 .copy-cmd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; user-select: all; -webkit-user-select: all; word-break: break-all; }
+
+/* No-entry card at the top: the /tip line and a Copy button on one row. */
+.entry-card .entry-line { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.entry-card .entry-line code { flex: 1; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; }
+.small-btn { padding: 8px 14px; width: auto; min-width: 0; }

@@ -19,7 +19,7 @@ test('the /tip command uses the configured amount, token and vault', () => {
 test('a $1 entry shows the exact command in a code span and says to paste it in the group', () => {
   const t = entryText({ ...s, entryPriceMicro: 1_000_000 });
   assert.match(t, /<code>\/tip 1\.00 USDC @jmenichole<\/code>/);
-  assert.match(t, /paste it in the game group/);
+  assert.match(t, /Paste it in the game group and send/);
   assert.match(t, /entry/i);
   assert.equal(entryCopy({ ...s, entryPriceMicro: 1_000_000 }).command, '/tip 1.00 USDC @jmenichole');
 });
