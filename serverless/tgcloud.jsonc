@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // The Mini App is plain static files, no build step.
+  "static": { "source": "public" },
+  // Safety net: recover missed lobby timers, refund stalled games, open queued games. UTC, every minute.
+  "schedules": {
+    "sweep": { "task": "sweep", "cron": "* * * * *" }
+  }
+}

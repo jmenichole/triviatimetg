@@ -1,0 +1,128 @@
+<!-- Copyright (c) 2026 Jamie Vargas. All rights reserved. -->
+<!-- The product name is not written here: app.js fills the wordmark from the state endpoint (lib/brand.js). -->
+<!-- Look: vintage pinball backglass. Score, timer and pot read like a dot-matrix display (DMD). -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#07060b" />
+    <title>Trivia</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="backglass" aria-hidden="true"></div>
+    <main id="app">
+      <header class="brand">
+        <img class="logo" src="/logo.png" width="48" height="48" alt="" aria-hidden="true" decoding="async" />
+        <div class="wordmark-wrap">
+          <div class="wordmark" id="brand-name" aria-label=""></div>
+          <div id="round-title" class="round-title">Trivia</div>
+        </div>
+        <button id="sound-btn" class="icon-btn" type="button" aria-pressed="false" aria-label="Sounds off">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+            <g class="snd-on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M16 9.5a3.5 3.5 0 0 1 0 5" />
+              <path d="M18.5 7a7 7 0 0 1 0 10" />
+            </g>
+            <g class="snd-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M16 9l5 6M21 9l-5 6" />
+            </g>
+          </svg>
+        </button>
+        <div class="score dmd-panel" aria-live="polite">
+          <div class="score-num dmd" id="my-score">0</div>
+          <div class="score-lbl">score</div>
+          <div class="rack dmd" id="score-rack" aria-hidden="true"></div>
+        </div>
+      </header>
+
+      <section id="entry-card" class="card entry-card hidden" aria-labelledby="entry-card-title">
+        <div id="entry-card-title" class="status-title">Prize pot</div>
+        <div id="entry-card-body">
+          <div class="muted small">Pot <span id="entry-card-price" class="dmd-inline"></span>. Free to play. Grow the pot, tap Copy:</div>
+          <div class="entry-line"><code id="entry-card-cmd" class="copy-cmd"></code> <button id="entry-card-copy" class="primary small-btn" type="button">Copy</button></div>
+          <div class="muted small" id="entry-card-steps"></div>
+        </div>
+        <div id="entry-card-note" class="muted small hidden"></div>
+      </section>
+
+      <section id="howto" class="card howto hidden" aria-labelledby="howto-title">
+        <div id="howto-title" class="status-title">How it works</div>
+        <ol class="steps">
+          <li><b>Join a game.</b> Lobby opens, tap Join. Free.</li>
+          <li><b>Answer fast.</b> <span id="howto-secs">10</span> seconds per question. First tap counts.</li>
+          <li><b>Get paid.</b> Most right wins, fastest breaks ties. Winner takes the prize pot, paid in USDC by the admin.</li>
+          <li id="howto-entry" class="hidden"><b>Prize pot.</b> Tips build it. Any amount, paste in the group: <code id="howto-entry-cmd" class="copy-cmd"></code> <button id="howto-entry-copy" class="link" type="button">Copy</button></li>
+        </ol>
+        <p id="howto-feedback-row" class="muted small hidden">Bug or idea? <button id="howto-feedback" class="link" type="button">Feedback</button></p>
+        <button id="howto-ok" class="primary" type="button">Got it</button>
+      </section>
+
+      <section id="status" class="card center">
+        <div id="status-title" class="status-title">Loading</div>
+        <div id="status-sub" class="muted"></div>
+      </section>
+
+      <section id="lobby" class="hidden center lobby" aria-live="polite">
+        <div class="eyebrow" id="lobby-eyebrow">Lobby is open</div>
+        <div class="dmd-panel prize-panel">
+          <div class="prize dmd" id="lobby-prize"></div>
+          <div class="prize-lbl" id="lobby-prize-lbl">up for grabs</div>
+        </div>
+        <div class="sponsor-credit" id="lobby-sponsor"></div>
+        <div class="lobby-stats">
+          <div class="stat dmd-panel"><div class="stat-num dmd" id="lobby-players">0</div><div class="stat-lbl">players in</div></div>
+          <div class="stat dmd-panel"><div class="stat-num dmd" id="lobby-countdown">--</div><div class="stat-lbl">starts in</div></div>
+        </div>
+        <div class="lobby-note muted small" id="lobby-note"></div>
+      </section>
+
+      <section id="join" class="hidden center">
+        <button id="join-btn" class="primary big" type="button">Join free</button>
+        <div class="muted small" id="free-line"></div>
+      </section>
+
+      <section id="play" class="hidden">
+        <div class="meta">
+          <span id="q-count" class="qnum chrome-text">Q1<small>/10</small></span>
+          <div id="tilt-lamp" class="tilt-lamp" aria-hidden="true">TILT</div>
+          <div class="timer-panel dmd-panel" id="timer-panel">
+            <span id="timer" class="timer dmd" aria-live="off">10</span>
+          </div>
+        </div>
+        <!-- Time left as a ball rolling down a lane toward the drain; it drops in when time is up. -->
+        <div class="lane" id="lane" aria-hidden="true">
+          <div class="lane-lamps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="ball" id="ball"></div>
+          <div class="drain">drain</div>
+        </div>
+        <h1 id="question" class="question"></h1>
+        <div id="options" class="options" role="group" aria-label="Answers"></div>
+        <div id="feedback" class="feedback" aria-live="polite"></div>
+      </section>
+
+      <section id="results" class="hidden center results" aria-live="polite">
+        <div class="eyebrow" id="res-eyebrow">Game over</div>
+        <div class="dmd-panel res-board" id="res-board">
+          <div class="res-dmd dmd" id="res-dmd">GAME OVER</div>
+          <div class="replay-lamp" id="replay-lamp" aria-hidden="true">REPLAY</div>
+        </div>
+        <div class="res-title" id="res-title"></div>
+        <div class="res-sub" id="res-sub"></div>
+        <ol class="winners" id="res-winners"></ol>
+        <div class="sponsor-credit" id="res-sponsor"></div>
+        <div class="muted small" id="res-foot">Full results are in the group.</div>
+      </section>
+
+      <footer class="muted small center foot" id="sponsor-line"></footer>
+      <footer class="muted small center">Most right wins. Fastest breaks ties. Skill, not luck.</footer>
+      <footer class="small center foot-link"><button id="howto-open" class="link" type="button">How it works</button></footer>
+    </main>
+    <script src="/sound.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
