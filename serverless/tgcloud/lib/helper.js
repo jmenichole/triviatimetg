@@ -290,9 +290,8 @@ function isGroup(chat) {
 
 /** Facts the round_start answer needs: the pot and whether something is on right now. */
 async function roundContext(deps) {
-  const st = await E.paidRoundStatus(deps);
   const lobby = (await deps.store.findGames({ status: ['lobby'] })).length > 0;
-  return { potMicro: st.pot.prizeMicro, entries: st.eligible.length, ready: st.ready, lobby };
+  return { potMicro: Math.max(0, await deps.store.getPot()), lobby };
 }
 
 /**
@@ -333,7 +332,7 @@ export async function maybeHelp(deps, msg) {
   if (hit.confidence === 'medium') body += '\nNot it? /rules';
   const extra = {};
   if (hit.intent === 'entry_missing' || hit.intent === 'pay_entry') {
-    const dm = await E.botLink(deps, hit.intent === 'pay_entry' ? 'entry' : '');
+    const dm = await E.botLink(deps, hit.intent === 'pay_entry' ? 'pot' : '');
     if (dm) extra.reply_markup = { inline_keyboard: [[{ text: 'Open DM', url: dm }]] };
   }
   try {

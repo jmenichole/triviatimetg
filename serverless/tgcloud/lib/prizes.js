@@ -1,21 +1,8 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
-// Pure prize math: house cut, the per-winner floor, splits and refunds.
+// Pure prize math: the per-winner floor, splits and refunds. No house cut anywhere.
 
-import { floorToDecimals, mulBps } from './money.js';
+import { floorToDecimals } from './money.js';
 import { compareSpeed, topScoreGroup } from './scoring.js';
-
-/** Sponsored game: the sponsor decides whether the house cut applies. Paid rounds always apply it. */
-export function cutFor(amountMicro, cutBps, applyCut = true) {
-  if (amountMicro < 0) throw new Error('negative amount');
-  if (cutBps < 0 || cutBps > 10000) throw new Error('cut must be 0-10000 bps');
-  const cutMicro = applyCut ? mulBps(amountMicro, cutBps) : 0;
-  return { grossMicro: amountMicro, cutMicro, prizeMicro: amountMicro - cutMicro };
-}
-
-/** Paid round pot = entrants x price - cut. */
-export function paidPot(entrants, priceMicro, cutBps) {
-  return { entrants, ...cutFor(entrants * priceMicro, cutBps, true) };
-}
 
 /**
  * Split a prize among tied winners with a floor per winner.
@@ -42,6 +29,11 @@ export function splitWithFloor(tied, prizeMicro, floorMicro, decimals = 2) {
 /** Top-score mode: everyone tied on the top score splits (floor rule applies). */
 export function topScoreAwards(standings, prizeMicro, floorMicro, decimals = 2) {
   return splitWithFloor(topScoreGroup(standings), prizeMicro, floorMicro, decimals);
+}
+
+/** Top 3 split: the first n in the standings (score, then time) with at least one right split it. */
+export function topNAwards(standings, n, prizeMicro, floorMicro, decimals = 2) {
+  return splitWithFloor(standings.filter((s) => s.score > 0).slice(0, n), prizeMicro, floorMicro, decimals);
 }
 
 /**

@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // Buttons: sponsor amount (sa:), sponsor setup (sp:), lobby join (j:), in-chat answers (a:),
-// admin settings menu (st:), Get an entry (en).
+// admin settings menu (st:), Tip the pot (pt; en from old posts), sponsor Start (ss:), admin Start a free round (sr),
+// admin online check Yes/No (ao:).
 
 import { api } from 'sdk';
 import { settingsButton } from '../lib/adminMenu.js';
 import { deps } from '../lib/deps.js';
-import { entryCard, joinGame, sponsorButton, startSponsorDraft, submitAnswer } from '../lib/engine.js';
+import { adminOnlineAnswer, isAdmin, joinGame, potCard, sponsorButton, sponsorStart, startPotRound, startSponsorDraft, submitAnswer } from '../lib/engine.js';
 import { answerToast } from '../lib/texts.js';
 
 export default async function (cq) {
@@ -19,16 +20,24 @@ export default async function (cq) {
     } else if ((m = /^sa:(\d+)$/.exec(data))) {
       const chatId = cq.message?.chat?.id ?? cq.from.id;
       const sent = await startSponsorDraft(deps, cq.from, chatId, Number(m[1]));
-      text = sent ? 'Now pick your settings.' : "Couldn't start it. Try /sponsor again.";
+      text = sent ? 'Answer four quick ones.' : "Couldn't start it. Try /sponsor again.";
+    } else if ((m = /^ao:(\d+):([yn])$/.exec(data))) {
+      text = await adminOnlineAnswer(deps, cq.from, Number(m[1]), m[2] === 'y');
+      if (cq.message) await api.editMessageReplyMarkup({ chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
+    } else if ((m = /^ss:(\d+)$/.exec(data))) {
+      text = await sponsorStart(deps, cq.from, Number(m[1]));
+      alert = text.startsWith('Need');
+    } else if (data === 'sr') {
+      text = (await isAdmin(deps, cq.from.id)) ? (await startPotRound(deps)).text : 'Admins only.';
     } else if (data.startsWith('st:')) {
       const r = await settingsButton(deps, cq);
       text = r.text;
       alert = !!r.alert;
-    } else if (data === 'en') {
+    } else if (data === 'pt' || data === 'en') {
       const chat = cq.message?.chat ?? { id: cq.from.id, type: 'private' };
-      const card = await entryCard(deps, cq.from, chat);
+      const card = await potCard(deps, cq.from, chat);
       await api.sendMessage({ chat_id: chat.id, text: card.text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...card.extra }).catch(() => undefined);
-      text = 'Entry steps are up.';
+      text = 'Pot steps are up.';
     } else if ((m = /^j:(\d+)$/.exec(data))) {
       const r = await joinGame(deps, Number(m[1]), cq.from);
       text = r.text;

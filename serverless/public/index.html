@@ -41,9 +41,9 @@
       </header>
 
       <section id="entry-card" class="card entry-card hidden" aria-labelledby="entry-card-title">
-        <div id="entry-card-title" class="status-title">No entry yet</div>
+        <div id="entry-card-title" class="status-title">Prize pot</div>
         <div id="entry-card-body">
-          <div class="muted small">Paid round entry <span id="entry-card-price" class="dmd-inline"></span>. Tap Copy:</div>
+          <div class="muted small">Pot <span id="entry-card-price" class="dmd-inline"></span>. Free to play. Grow the pot, tap Copy:</div>
           <div class="entry-line"><code id="entry-card-cmd" class="copy-cmd"></code> <button id="entry-card-copy" class="primary small-btn" type="button">Copy</button></div>
           <div class="muted small" id="entry-card-steps"></div>
         </div>
@@ -55,9 +55,10 @@
         <ol class="steps">
           <li><b>Join a game.</b> Lobby opens, tap Join. Free.</li>
           <li><b>Answer fast.</b> <span id="howto-secs">10</span> seconds per question. First tap counts.</li>
-          <li><b>Get paid.</b> Most right wins, fastest breaks ties. The admin pays winners in USDC.</li>
-          <li id="howto-entry" class="hidden"><b>Paid rounds.</b> Entry <span id="howto-entry-price"></span>. Paste in the group: <code id="howto-entry-cmd" class="copy-cmd"></code> <button id="howto-entry-copy" class="link" type="button">Copy</button></li>
+          <li><b>Get paid.</b> Most right wins, fastest breaks ties. Winner takes the prize pot, paid in USDC by the admin.</li>
+          <li id="howto-entry" class="hidden"><b>Prize pot.</b> Tips build it. Any amount, paste in the group: <code id="howto-entry-cmd" class="copy-cmd"></code> <button id="howto-entry-copy" class="link" type="button">Copy</button></li>
         </ol>
+        <p id="howto-feedback-row" class="muted small hidden">Bug or idea? <button id="howto-feedback" class="link" type="button">Feedback</button></p>
         <button id="howto-ok" class="primary" type="button">Got it</button>
       </section>
 

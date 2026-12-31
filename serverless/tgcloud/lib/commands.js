@@ -5,7 +5,7 @@ import { mainKeyboard, mainText } from './adminMenu.js';
 import { DEFAULTS } from './config.js';
 import { BRAND_NAME } from './brand.js';
 import * as E from './engine.js';
-import { bpsToPercent, formatAmount, parseAmount, percentToBps } from './money.js';
+import { formatAmount, parseAmount } from './money.js';
 import { listTopics } from './questions.js';
 import * as T from './texts.js';
 
@@ -18,14 +18,14 @@ export function parseCommand(text, botUsername) {
   return { cmd: m[1].toLowerCase(), args: rest ? rest.split(/\s+/) : [], rest };
 }
 
-/** Player menu. The entry line carries the live price. */
+/** Player menu. Every round is free. */
 export function playerCommands(s) {
   return [
-    { command: 'entry', description: `Get an entry (${formatAmount(s.entryPriceMicro)} ${s.token})` },
-    { command: 'play', description: 'Open the game' },
-    { command: 'sponsor', description: `Sponsor a free game (from ${formatAmount(s.sponsorMinMicro)} ${s.token})` },
+    { command: 'play', description: 'Open the game (free)' },
+    { command: 'pot', description: 'Prize pot and how to grow it' },
+    { command: 'sponsor', description: `Sponsor a game (from ${formatAmount(s.sponsorMinMicro)} ${s.token})` },
     { command: 'rules', description: 'How it works' },
-    { command: 'balance', description: 'Your entry balance' },
+    { command: 'feedback', description: 'Send a bug or an idea' },
   ];
 }
 export const PLAYER_COMMANDS = playerCommands(DEFAULTS);
@@ -36,7 +36,7 @@ export function adminCommands(s) {
     { command: 'adminhelp', description: 'Admin cheat sheet' },
     { command: 'welcome', description: 'Post and pin the how-to-play post' },
     { command: 'testround', description: 'Free test game' },
-    { command: 'startround', description: 'Start a paid round' },
+    { command: 'startround', description: 'Start a free round for the pot' },
     { command: 'pending', description: 'Unpaid payout lines' },
     { command: 'markpaid', description: 'Mark a payout paid' },
   ];
@@ -58,7 +58,7 @@ export async function registerCommands(deps, chatId) {
 /** Group /sponsor: run the setup in DM. If I can't DM them yet, hand them a button that opens it. */
 async function sponsorFromGroup(deps, msg, amount) {
   const from = msg.from;
-  const sent = amount ? await E.startSponsorDraft(deps, from, from.id, amount) : await E.askSponsorAmount(deps, from.id);
+  const sent = await E.startSponsorDraft(deps, from, from.id, amount ?? null);
   const dm = await E.botLink(deps, '');
   if (sent) {
     await reply(deps, msg, 'Sponsor setup is in your DM. Finish it there.', dm ? { reply_markup: { inline_keyboard: [[{ text: 'Open DM', url: dm }]] } } : {});
@@ -101,20 +101,10 @@ export async function applySetting(deps, key, value, rest) {
     case 'vaultnames':
       await save({ vaultNames: [] });
       return 'Vault names cleared.';
-    case 'cut': {
-      const bps = percentToBps(value ?? '');
-      if (bps === null || bps > 5000) return 'Cut is a percent, 0-50.';
-      await save({ cutBps: bps });
-      return `House cut: ${bpsToPercent(bps)}%`;
-    }
-    case 'price':
-      if (!amt) return 'Usage: /set price 0.25';
-      await save({ entryPriceMicro: amt });
-      return `Entry: ${T.money(amt, s.token)}`;
-    case 'minpot':
-      if (!amt) return 'Usage: /set minpot 5';
-      await save({ minPotMicro: amt });
-      return `Paid round starts at ${T.money(amt, s.token)}`;
+    case 'tip':
+      if (!amt) return 'Usage: /set tip 10 (the amount in the pot tip copy line)';
+      await save({ potTipMicro: amt });
+      return `Pot tip line: ${T.money(amt, s.token)}`;
     case 'sponsormin':
       if (!amt) return 'Usage: /set sponsormin 10';
       await save({ sponsorMinMicro: amt });
@@ -151,12 +141,12 @@ export async function applySetting(deps, key, value, rest) {
       const t = listTopics().find((x) => x.key === String(value).toLowerCase());
       if (!t) return `Topics: ${listTopics().map((x) => x.key).join(', ')}`;
       await save({ paidTopic: t.key });
-      return `Paid topic: ${T.esc(t.label)}`;
+      return `Round topic: ${T.esc(t.label)}`;
     }
     case 'paidq':
-      if (!Number.isInteger(int) || int < 5 || int > 20) return 'Paid questions: 5-20.';
+      if (!Number.isInteger(int) || int < 5 || int > 20) return 'Round questions: 5-20.';
       await save({ paidQuestions: int });
-      return `Paid round questions: ${int}`;
+      return `Free round questions: ${int}`;
     case 'admin':
       if (!Number.isInteger(int) || int <= 0) return 'Usage: /set admin TELEGRAM_ID';
       await save({ adminIds: [...new Set([...s.adminIds.map(Number), int])] });
@@ -175,25 +165,24 @@ export async function applySetting(deps, key, value, rest) {
       await save({ walletBot: value.replace(/^@/, '').toLowerCase() });
       return `Wallet bot: @${T.esc(value.replace(/^@/, ''))}`;
     default:
-      return 'Keys: vault, vaultname, vaultnames, cut, price, minpot, sponsormin, floor, lobby, minplayers, seconds, newcutoff, mode, miniapp, paidtopic, paidq, admin, unadmin, walletbot, helper';
+      return 'Keys: vault, vaultname, vaultnames, tip, sponsormin, floor, lobby, minplayers, seconds, newcutoff, mode, miniapp, paidtopic, paidq, admin, unadmin, walletbot, helper';
   }
 }
 
-export function settingsText(s, group) {
+export function settingsText(s, group, potMicro = 0) {
   return [
     '<b>Settings</b>',
     `Game group: ${group ?? 'not set'}`,
     `Vault: ${s.vaultUsername ? '@' + T.esc(s.vaultUsername) : 'not set'}${s.vaultNames.length ? ` (also: ${s.vaultNames.map(T.esc).join(', ')})` : ''}`,
     `Wallet bot: @${T.esc(s.walletBot)}`,
-    `House cut: ${bpsToPercent(s.cutBps)}%`,
-    `Entry: ${T.money(s.entryPriceMicro, s.token)} · paid round starts at ${T.money(s.minPotMicro, s.token)} · ${s.paidQuestions}q · ${T.esc(s.paidTopic)}`,
+    `Prize pot: ${T.money(potMicro, s.token)} · tip line ${T.money(s.potTipMicro, s.token)} · free rounds ${s.paidQuestions}q · ${T.esc(s.paidTopic)}`,
     `Sponsor min: ${T.money(s.sponsorMinMicro, s.token)} · floor per winner ${T.money(s.winnerFloorMicro, s.token)} · min players ${s.minPlayers}`,
     `Lobby: ${s.lobbySeconds}s · ${Math.round(s.questionMs / 1000)}s per question`,
     `New-account cutoff: ${s.newAccountIdCutoff || 'off'}`,
     `Mode: ${s.mode}${s.miniAppShortName ? ` (${T.esc(s.miniAppShortName)})` : ''}`,
     `Helper: ${s.helperOn === false ? 'off' : 'on'}`,
     '',
-    'Change with /set KEY VALUE, for example <code>/set cut 7</code>.',
+    'Change with /set KEY VALUE, for example <code>/set seconds 15</code>.',
   ].join('\n');
 }
 
@@ -230,22 +219,36 @@ export async function handleCommand(deps, msg) {
         await reply(deps, msg, T.rulesFullText(s));
         return true;
       }
-      if (p === 'entry') {
-        const card = await E.entryCard(deps, from, msg.chat);
+      if (p === 'entry' || p === 'pot') {
+        const card = await E.potCard(deps, from, msg.chat);
         await reply(deps, msg, card.text, card.extra);
         return true;
       }
+      if (p === 'feedback') {
+        await E.askFeedback(deps, from, msg.chat.id);
+        return true;
+      }
       if ((m = /^sponsor(?:_(\d+))?$/.exec(p))) {
-        if (m[1]) await E.startSponsorDraft(deps, from, msg.chat.id, Number(m[1]));
-        else await E.askSponsorAmount(deps, msg.chat.id);
+        await E.startSponsorDraft(deps, from, msg.chat.id, m[1] ? Number(m[1]) : null);
         return true;
       }
       await reply(deps, msg, T.welcomeText(s), { reply_markup: await E.welcomeKeyboard(deps, s) });
       return true;
     }
-    case 'entry': {
-      const card = await E.entryCard(deps, from, msg.chat);
+    case 'entry':
+    case 'balance':
+    case 'pot': {
+      // No entries any more: old habits land on the prize pot card.
+      const card = await E.potCard(deps, from, msg.chat);
       await reply(deps, msg, card.text, card.extra);
+      return true;
+    }
+    case 'feedback': {
+      if (c.rest) await reply(deps, msg, await E.submitFeedback(deps, from, c.rest));
+      else if (inGroup) {
+        const link = await E.botLink(deps, 'feedback');
+        await reply(deps, msg, T.FEEDBACK_GROUP, link ? { reply_markup: { inline_keyboard: [[{ text: 'Feedback', url: link }]] } } : {});
+      } else await E.askFeedback(deps, from, msg.chat.id);
       return true;
     }
     case 'help':
@@ -254,7 +257,6 @@ export async function handleCommand(deps, msg) {
       else await reply(deps, msg, T.rulesText(s), await E.rulesKeyboard(deps));
       return true;
     case 'play': {
-      const none = (await E.entriesOf(deps, from.id, s)) === 0;
       const rows = [];
       let text;
       if (s.mode !== 'miniapp') {
@@ -264,10 +266,9 @@ export async function handleCommand(deps, msg) {
         text = `Open ${BRAND_NAME}:`;
         if (link) rows.push([{ text: 'Play', url: link }]);
       }
-      if (none) {
-        text += `\nSponsored games are free. Paid rounds need an entry. ${T.NO_ENTRY_LINE}`;
-        rows.push(E.getEntryRow());
-      }
+      text += `\n${T.FREE_TO_PLAY}`;
+      // Admins start free rounds from here too (same as /startround).
+      if (await E.isAdmin(deps, from.id)) rows.push([{ text: 'Start a free round', callback_data: 'sr' }]);
       await reply(deps, msg, text, rows.length ? { reply_markup: { inline_keyboard: rows } } : {});
       return true;
     }
@@ -278,24 +279,7 @@ export async function handleCommand(deps, msg) {
         return true;
       }
       if (inGroup) await sponsorFromGroup(deps, msg, amount);
-      else if (amount) await E.startSponsorDraft(deps, from, msg.chat.id, amount);
-      else await E.askSponsorAmount(deps, msg.chat.id);
-      return true;
-    }
-    case 'balance': {
-      const u = await deps.store.getUser(from.id);
-      const bal = u?.balanceMicro ?? 0;
-      const n = Math.floor(bal / s.entryPriceMicro);
-      const line = `Balance: ${T.money(bal, s.token)} (${n} entr${n === 1 ? 'y' : 'ies'}).`;
-      if (n === 0) await reply(deps, msg, `${line}\n${T.NO_ENTRY_LINE}`, { reply_markup: { inline_keyboard: [E.getEntryRow()] } });
-      else await reply(deps, msg, line);
-      return true;
-    }
-    case 'pot': {
-      const st = await E.paidRoundStatus(deps);
-      const text = `Pot: ${T.money(st.pot.prizeMicro, s.token)} from ${st.eligible.length} entr${st.eligible.length === 1 ? 'y' : 'ies'}. Starts at ${T.money(s.minPotMicro, s.token)}.`;
-      if (st.ready) await reply(deps, msg, text);
-      else await reply(deps, msg, `${text}\nNeeds more entries. Tap Get an entry.`, { reply_markup: { inline_keyboard: [E.getEntryRow()] } });
+      else await E.startSponsorDraft(deps, from, msg.chat.id, amount ?? null);
       return true;
     }
     case 'setup': {
@@ -318,9 +302,8 @@ export async function handleCommand(deps, msg) {
       await reply(deps, msg, `Chat id: <code>${msg.chat.id}</code>`);
       return true;
     case 'startround': {
-      const r = await E.startPaidRound(deps);
-      if (r.code === 'pot') await reply(deps, msg, `${r.text}\nNeeds more entries. Tap Get an entry.`, { reply_markup: { inline_keyboard: [E.getEntryRow()] } });
-      else await reply(deps, msg, r.text);
+      const r = await E.startPotRound(deps);
+      await reply(deps, msg, r.text);
       return true;
     }
     case 'testround': {
@@ -341,15 +324,14 @@ export async function handleCommand(deps, msg) {
       return true;
     }
     case 'credit': {
-      const [who, amount] = c.args;
-      const micro = parseAmount(amount ?? '');
-      const u = who ? await deps.store.getUserByUsername(who) : null;
-      if (!u || !micro) {
-        await reply(deps, msg, u ? 'Usage: /credit @user 0.25' : 'Usage: /credit @user 0.25 (they need to have talked to me once).');
+      // Backup for a pot tip I could not read: /credit 10 (an @user before it is accepted and ignored).
+      const micro = parseAmount(c.args[c.args.length - 1] ?? '');
+      if (!micro) {
+        await reply(deps, msg, 'Usage: /credit 10 (adds to the prize pot; check the vault first)');
         return true;
       }
-      const bal = await deps.store.addBalance(u.id, micro);
-      await reply(deps, msg, `Credited ${T.at(u.username)} ${T.money(micro, s.token)}. Balance ${T.money(bal, s.token)}.`);
+      const pot = await deps.store.addPot(micro);
+      await reply(deps, msg, `Added ${T.money(micro, s.token)} to the prize pot. Pot: ${T.money(pot, s.token)}.`);
       return true;
     }
     case 'pending': {
@@ -376,7 +358,7 @@ export async function handleCommand(deps, msg) {
       return true;
     }
     case 'settings':
-      await reply(deps, msg, mainText(s, group), { reply_markup: mainKeyboard(s) });
+      await reply(deps, msg, mainText(s, group, await deps.store.getPot()), { reply_markup: mainKeyboard(s) });
       return true;
     case 'adminhelp':
       await reply(deps, msg, T.adminHelpText());

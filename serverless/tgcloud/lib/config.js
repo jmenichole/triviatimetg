@@ -17,13 +17,11 @@ export const DEFAULTS = Object.freeze({
   /** Extra bot admins by numeric Telegram id, on top of the game group's admins. */
   adminIds: [],
 
-  // Paid rounds (entry tips)
-  entryPriceMicro: 250_000,
-  minPotMicro: 5 * MICRO,
+  // Free rounds (admin starts them). The prize pot is whatever players tipped the vault. No house cut.
+  /** Amount shown in the tap-to-copy pot tip line. Any amount counts. /set tip 10 */
+  potTipMicro: 10 * MICRO,
   paidQuestions: 10,
   paidTopic: 'general',
-  /** House cut on paid rounds, basis points. 7% (replaces the old 10%). */
-  cutBps: 700,
 
   // Sponsored games
   sponsorMinMicro: 10 * MICRO,
@@ -50,11 +48,13 @@ export const DEFAULTS = Object.freeze({
   helperOn: true,
 });
 
+/** Sponsor interview choices. `def` is the one marked as the default. */
 export const SPONSOR_OPTIONS = Object.freeze({
-  questions: [5, 8, 10, 12, 15, 20],
-  maxPlayers: [10, 25, 50, 100, 250],
-  winModes: ['top', 'last'],
-  tieRules: ['split', 'fastest'],
+  lengths: [{ v: 10, label: 'Short', def: true }, { v: 15, label: 'Medium' }, { v: 20, label: 'Long' }],
+  // pay: last = winner takes all, last one standing; top3 = top 3 split; top = everyone tied on top score splits
+  pays: [{ v: 'last', label: 'Winner takes all' }, { v: 'top3', label: 'Top 3 split' }, { v: 'top', label: 'Top score splits', def: true }],
+  amounts: [10, 25, 50],
+  maxPlayers: 250,
 });
 
 export const QUESTION_MIN = 5;

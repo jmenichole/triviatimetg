@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
-// Pure rules for a sponsored game's setup: what the sponsor may pick, and what the prize will be.
+// Pure rules for a sponsored game's setup: the DM interview (topic, length, payout, amount) and the
+// prize. No house cut: the prize is the full amount.
 
-import { QUESTION_MAX, QUESTION_MIN, SPONSOR_OPTIONS } from './config.js';
-import { cutFor } from './prizes.js';
+import { QUESTION_MIN, SPONSOR_OPTIONS } from './config.js';
 import { listTopics, topicQuestions } from './questions.js';
 
-export function defaultSetup(amountMicro) {
-  return { amountMicro, winMode: 'top', tieRule: 'split', maxPlayers: 25, questionCount: 10, topic: 'general', applyCut: true };
+export function defaultSetup(amountMicro = 0) {
+  const length = SPONSOR_OPTIONS.lengths.find((x) => x.def).v;
+  return { amountMicro: amountMicro ?? 0, winMode: 'top', tieRule: 'split', maxPlayers: SPONSOR_OPTIONS.maxPlayers, questionCount: length, topic: 'general' };
 }
 
 /** Validate a sponsor amount. Returns an error code or null. */
@@ -16,40 +17,48 @@ export function amountError(amountMicro, minMicro) {
   return null;
 }
 
-/** Apply one setup choice. Returns the new setup, or null when the value is not allowed. */
-export function applyChoice(setup, field, value) {
+/** The interview's payout answer for a setup: last | top3 | top. */
+export function payOf(setup) {
+  if (setup.winMode === 'last') return 'last';
+  if (setup.winMode === 'top3') return 'top3';
+  return 'top';
+}
+
+/**
+ * Apply one interview answer. Fields: o topic, q length, w payout, a amount (micro).
+ * Returns the new setup, or null when the value is not allowed. `pickTopic` resolves "Surprise me".
+ */
+export function applyChoice(setup, field, value, { minMicro = 0, pickTopic } = {}) {
   const s = { ...setup };
   switch (field) {
-    case 'm':
-      if (!SPONSOR_OPTIONS.winModes.includes(value)) return null;
-      s.winMode = value;
-      return s;
-    case 't':
-      if (!SPONSOR_OPTIONS.tieRules.includes(value)) return null;
-      s.tieRule = value;
-      return s;
-    case 'p': {
-      const n = Number(value);
-      if (!SPONSOR_OPTIONS.maxPlayers.includes(n)) return null;
-      s.maxPlayers = n;
-      return s;
-    }
-    case 'q': {
-      const n = Number(value);
-      if (!Number.isInteger(n) || n < QUESTION_MIN || n > QUESTION_MAX) return null;
-      s.questionCount = n;
-      return s;
-    }
     case 'o': {
+      if (value === 'any') {
+        s.topic = pickTopic ? pickTopic() : 'general';
+        return s;
+      }
       const t = sponsorTopics().find((x) => x.key === String(value).toLowerCase());
       if (!t) return null;
       s.topic = t.key;
       return s;
     }
-    case 'c':
-      if (value !== '1' && value !== '0') return null;
-      s.applyCut = value === '1';
+    case 'q': {
+      const n = Number(value);
+      if (!SPONSOR_OPTIONS.lengths.some((x) => x.v === n)) return null;
+      s.questionCount = n;
       return s;
+    }
+    case 'w':
+      if (value === 'last') Object.assign(s, { winMode: 'last', tieRule: 'fastest' });
+      else if (value === 'top3') Object.assign(s, { winMode: 'top3', tieRule: 'split' });
+      else if (value === 'top') Object.assign(s, { winMode: 'top', tieRule: 'split' });
+      else return null;
+      return s;
+    case 'a': {
+      const n = Number(value);
+      if (amountError(n, minMicro)) return null;
+      s.amountMicro = n;
+      return s;
+    }
     default:
       return null;
   }
@@ -65,8 +74,7 @@ export function effectiveQuestionCount(setup) {
   return Math.min(setup.questionCount, topicQuestions(setup.topic).length);
 }
 
-/** What the sponsor sees before funding: the after-cut prize. */
-export function preview(setup, cutBps) {
-  const c = cutFor(setup.amountMicro, cutBps, setup.applyCut);
-  return { ...c, questions: effectiveQuestionCount(setup) };
+/** What the sponsor sees before funding. The prize is the whole amount: no house cut. */
+export function preview(setup) {
+  return { grossMicro: setup.amountMicro, cutMicro: 0, prizeMicro: setup.amountMicro, questions: effectiveQuestionCount(setup) };
 }

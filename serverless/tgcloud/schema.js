@@ -25,8 +25,8 @@ export const tips = table('tips', {
 
 export const games = table('games', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  kind: text('kind').notNull(), // sponsored | paid | test
-  // draft | awaiting_funds | queued | lobby_pending | lobby | starting | running | finished | cancelled | failed | expired
+  kind: text('kind').notNull(), // sponsored | pot (free round for the prize pot) | test; 'paid' in old rows
+  // draft | awaiting_admin | awaiting_funds | queued | lobby_pending | lobby | starting | running | finished | cancelled | failed | expired
   status: text('status').notNull(),
   chatId: integer('chat_id').notNull(),
   mode: text('mode'), // chat | miniapp, fixed when the game starts

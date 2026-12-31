@@ -85,26 +85,27 @@ test('medium confidence gets a "Not it? /rules" line; high confidence does not',
   assert.match(sends(h).pop().params.text, /\nNot it\? \/rules$/);
 });
 
-test('reply is threaded to the message and pay_entry carries the tap-to-copy line from settings', async () => {
-  const h = await setup({ entryPriceMicro: 500_000 });
+test('reply is threaded to the message and pay_entry says no entry is needed and carries the pot tip line', async () => {
+  const h = await setup({ potTipMicro: 5_000_000 });
   const m = gmsg(user(11, 'ann'), 'how do i pay for entry?');
   assert.equal(await maybeHelp(h.deps, m), 'pay_entry');
   const p = sends(h).pop().params;
   assert.equal(p.chat_id, GROUP);
   assert.equal(p.reply_parameters.message_id, m.message_id);
-  assert.match(p.text, /<code>\/tip 0\.50 USDC @skaccii<\/code>/);
+  assert.match(p.text, /No entry needed\. Every round is free\./);
+  assert.match(p.text, /<code>\/tip 5\.00 USDC @skaccii #tiltgamesprizepot<\/code>/);
   assert.doesNotMatch(p.text, /buy[- ]?in/i);
-  assert.equal(p.reply_markup.inline_keyboard[0][0].url, 'https://t.me/tilt_test_bot?start=entry');
+  assert.equal(p.reply_markup.inline_keyboard[0][0].url, 'https://t.me/tilt_test_bot?start=pot');
 });
 
-test('round_start uses the pot floor and the live pot from settings and balances', async () => {
-  const h = await setup({ minPotMicro: 3_000_000 });
-  await h.store.upsertUser({ id: 21, username: 'p1', name: 'p1' });
-  await h.store.addBalance(21, 250_000);
+test('round_start says an admin starts free rounds and shows the live prize pot, no floor', async () => {
+  const h = await setup();
+  await h.store.addPot(7_500_000);
   assert.equal(await maybeHelp(h.deps, gmsg(user(11, 'ann'), 'wen round')), 'round_start');
   const t = sends(h).pop().params.text;
-  assert.match(t, /prize pot hits 3\.00 USDC/);
-  assert.match(t, /Pot right now: 0\.2325 USDC from 1 entry/);
+  assert.match(t, /Free rounds start when an admin kicks one off\./);
+  assert.match(t, /Prize pot right now: 7\.50 USDC\. Winner takes it\./);
+  assert.doesNotMatch(t, /hits|entr/);
 });
 
 test('every intent has a short reply with no emoji and no "buy-in"', () => {

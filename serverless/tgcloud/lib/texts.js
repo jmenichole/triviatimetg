@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 // All user-facing copy. HTML parse mode; everything dynamic goes through esc().
-// Rules: no emoji anywhere. Short lines. Players get an "entry", never anything else.
+// Rules: no emoji anywhere. Short lines. Every round is free; nobody buys an entry.
 // Legal and money lines stay plain.
 
 import { BRAND_NAME } from './brand.js';
-import { QUESTION_MAX, QUESTION_MIN } from './config.js';
-import { bpsToPercent, formatAmount } from './money.js';
+import { QUESTION_MAX, QUESTION_MIN, SPONSOR_OPTIONS } from './config.js';
+import { formatAmount } from './money.js';
 
 export const FREE_TO_PLAY = 'Free to play. No purchase necessary.';
 export const ADULTS_ONLY = '18+ only. Void where prohibited. Skill contest: score and speed decide it, never chance.';
@@ -23,35 +23,44 @@ export function money(micro, token = 'USDC') {
 export function tipLine(username, micro, token = 'USDC') {
   return `/tip ${formatAmount(micro)} ${token} @${username}`;
 }
+/** The note that marks a prize pot tip: "tiltgamesprizepot", built from the brand so a rename follows. */
+export const POT_NOTE = `${BRAND_NAME.toLowerCase().replace(/[^a-z0-9]/g, '')}prizepot`;
+
 /**
- * The exact Cwallet command a player or sponsor pastes in the game group: `/tip AMOUNT TOKEN @vault`.
- * Format per Cwallet's docs and bot menu: /tip TokenAmount TokenName @username. No memo or tag: the
- * bot matches a tip by who forwards the confirmation (and their open sponsor game, if any), not by text.
- * Returns null while no vault is set, so nobody gets told to tip a placeholder.
+ * The exact Cwallet command a player or sponsor pastes in the game group: `/tip AMOUNT TOKEN @vault [#NOTE]`.
+ * Format per Cwallet's help: /tip Amount Token @User1 @UserN #NOTES (optional). Pot tips carry
+ * `#<POT_NOTE>`; sponsor funding carries no note. The note is a hint, never a requirement: Cwallet's
+ * confirmation may not echo it, so the bot still matches a tip by who forwards it (and their open
+ * sponsor game, if any). Returns null while no vault is set, so nobody gets told to tip a placeholder.
  */
-export function tipCommand(micro, s) {
+export function tipCommand(micro, s, note = '') {
   const vault = String(s.vaultUsername ?? '').trim().replace(/^@/, '');
   if (!vault) return null;
-  return `/tip ${formatAmount(micro)} ${s.token} @${vault}`;
+  return `/tip ${formatAmount(micro)} ${s.token} @${vault}${note ? ` #${note}` : ''}`;
 }
 
 /** The command as a Telegram code span: one tap copies it. Falls back to a plain line with no vault. */
-export function copyBlock(micro, s) {
-  const cmd = tipCommand(micro, s);
+export function copyBlock(micro, s, note = '') {
+  const cmd = tipCommand(micro, s, note);
   return cmd ? `<code>${esc(cmd)}</code>` : 'No vault set yet, so hold that thought. An admin needs to /set vault first.';
 }
 
-/** Entry copy for the Mini App "How it works" card. Null when there is nothing to copy yet. */
-export function entryCopy(s) {
-  const command = tipCommand(s.entryPriceMicro, s);
-  return command ? { price: money(s.entryPriceMicro, s.token), command } : null;
+/** The pot tip line, ready to copy. */
+export function potCopyBlock(s) {
+  return copyBlock(s.potTipMicro, s, POT_NOTE);
+}
+
+/** Pot tip copy for the Mini App. Null when there is nothing to copy yet. */
+export function potCopy(s) {
+  const command = tipCommand(s.potTipMicro, s, POT_NOTE);
+  return command ? { command } : null;
 }
 
 function more(lines) {
   return `<blockquote expandable>${lines.join('\n')}</blockquote>`;
 }
 
-export const WIN_MODE_LABEL = { top: 'Top score', last: 'Last one right' };
+export const WIN_MODE_LABEL = { top: 'Top score splits', top3: 'Top 3 split', last: 'Winner takes all' };
 export const TIE_RULE_LABEL = { split: 'Split it', fastest: 'Fastest takes all' };
 
 export function sponsorCredit(g) {
@@ -59,7 +68,8 @@ export function sponsorCredit(g) {
 }
 
 export function winModeLine(g) {
-  if (g.winMode === 'last') return `Last one right. Miss once, you're out. If everyone left misses: ${TIE_RULE_LABEL[g.tieRule].toLowerCase()}.`;
+  if (g.winMode === 'last') return `Last one standing. Miss once, you're out. If everyone left misses: ${TIE_RULE_LABEL[g.tieRule].toLowerCase()}.`;
+  if (g.winMode === 'top3') return 'Top 3 split it. Score first, speed breaks ties.';
   return 'Top score. Everyone tied for the top splits it.';
 }
 
@@ -72,8 +82,9 @@ export function welcomeText(s) {
   return [
     `<b>${BRAND_NAME}</b>`,
     'Trivia for the chronically online. Most right wins. Fastest breaks ties.',
-    `Sponsor a free game from ${money(s.sponsorMinMicro, s.token)}: /sponsor`,
-    `Paid round entry is ${money(s.entryPriceMicro, s.token)}: /entry`,
+    'Every round is free. The prize pot is whatever people tip the vault: /pot',
+    `Sponsor a game from ${money(s.sponsorMinMicro, s.token)}: /sponsor`,
+    'Bug or idea: /feedback',
     FREE_TO_PLAY,
     ADULTS_ONLY,
   ].join('\n');
@@ -86,8 +97,8 @@ export function welcomePostText(s) {
     '',
     '<b>How to play</b>',
     `Lobby drops, tap Join. ${secs(s)}s per question. First tap counts.`,
-    'Most right wins. Fastest breaks ties. Winners get paid in USDC.',
-    `Paid round entry, tap to copy and paste here: ${copyBlock(s.entryPriceMicro, s)}`,
+    'Every round is free. Most right wins. Fastest breaks ties.',
+    `Winner takes the prize pot. Grow it, tap to copy and paste here: ${potCopyBlock(s)}`,
     `Got ${money(s.sponsorMinMicro, s.token)}+? Tap Sponsor and be a legend.`,
     '',
     `<b>${FREE_TO_PLAY}</b>`,
@@ -103,10 +114,10 @@ export function adminHelpText() {
     '/set KEY VALUE: everything else (/set with no key lists keys)',
     '/welcome: post and pin the how-to-play post',
     '/testround: free test game, no prize',
-    '/startround: start a paid round',
+    '/startround: start a free round for the prize pot',
     '/cancelgame ID: cancel a game, refunds get queued',
     '/fund ID: mark a sponsor game paid (check the vault first)',
-    '/credit @user AMOUNT: add entry credit by hand',
+    '/credit AMOUNT: add to the prize pot by hand (a tip I missed)',
     '/pending: unpaid payout lines',
     '/markpaid ID or /markpaid gGAME: mark payouts sent',
     '/setup: make this the game group',
@@ -121,16 +132,16 @@ export function rulesText(s) {
     `Most right wins. Fastest breaks ties. ${secs(s)}s per question.`,
     `<b>${ADULTS_ONLY}</b>`,
     '',
-    '<b>Sponsored games</b>',
-    `<b>${FREE_TO_PLAY}</b>`,
-    `Someone puts up ${money(s.sponsorMinMicro, s.token)}+. You play for it.`,
-    `Under ${s.minPlayers} players and the sponsor gets it all back.`,
-    'Be that someone: /sponsor. It hands you your exact /tip line.',
+    `<b>${FREE_TO_PLAY}</b> Every round.`,
     '',
-    '<b>Paid rounds</b>',
-    `Entry: ${money(s.entryPriceMicro, s.token)}. Paste this in the group:`,
-    `${copyBlock(s.entryPriceMicro, s)} (tap it to copy)`,
+    '<b>Prize pot</b>',
+    'Tips to the vault build the pot. Winner takes it. Empty pot: play for glory.',
+    `${potCopyBlock(s)} (tap it to copy)`,
     "Then forward Cwallet's reply to me. That's your receipt.",
+    '',
+    '<b>Sponsored games</b>',
+    `Someone puts up ${money(s.sponsorMinMicro, s.token)}+. You play for it. Be that someone: /sponsor`,
+    `Under ${s.minPlayers} players and the sponsor gets it all back.`,
     '',
     'An admin pays winners from the vault. Fine print: /rules full',
   ].join('\n');
@@ -143,28 +154,30 @@ export function rulesFullText(s) {
     'Most right answers wins. Fastest time breaks ties.',
     `<b>${ADULTS_ONLY}</b>`,
     '',
-    '<b>Sponsored games (free)</b>',
-    `<b>${FREE_TO_PLAY}</b>`,
-    `Someone puts up ${money(s.sponsorMinMicro, s.token)}+. You play for it. /sponsor to be that someone.`,
-    more([
-      'Sponsor picks: win mode, max players, 5-20 questions, topic.',
-      'Top score: everyone tied for the top score splits.',
-      "Last one right: miss once and you're out. If everyone left misses the same one, the sponsor's tie rule decides: split, or fastest takes all.",
-      `At least ${s.minPlayers} players or it's off and the sponsor gets a full refund.`,
-      `Min ${money(s.winnerFloorMicro, s.token)} per winner. If a split would go under that, the fastest tied players take it.`,
-      `House cut is ${bpsToPercent(s.cutBps)}%, and on sponsored games the sponsor decides if it applies.`,
-      'One seat per Telegram account. Brand new accounts sit this one out.',
-      'Sponsor money only funds the prize. It buys no seat, no answers, no edge.',
-    ]),
+    `<b>${FREE_TO_PLAY}</b> Every round, every game. No entry, no house cut.`,
     '',
-    '<b>Paid rounds</b>',
-    `Entry: ${money(s.entryPriceMicro, s.token)}. Paste this in the group:`,
-    `${copyBlock(s.entryPriceMicro, s)} (tap it to copy)`,
+    '<b>Free rounds and the prize pot</b>',
+    `An admin starts a round. ${s.paidQuestions} questions, top score takes the pot, ties split.`,
+    `Grow the pot: ${potCopyBlock(s)} (tap it to copy)`,
     more([
       'Then forward the Cwallet confirmation to me. Bots cannot see other bots, so the forward is your receipt.',
-      `Starts at a ${money(s.minPotMicro, s.token)} pot. Pot = entries minus ${bpsToPercent(s.cutBps)}% house cut.`,
-      'One entry per round per account. Extra credit carries over. /balance shows yours.',
-      'Nobody gets one right, or it gets cancelled: entries are refunded.',
+      'Tips to the vault that are not funding a sponsor game go in the pot. The #note is nice, not required.',
+      'Tipping buys nothing: no seat, no answers, no edge.',
+      'The pot rolls into the next round. Nobody gets one right, or it gets cancelled: it stays put.',
+      'Empty pot: the round runs anyway, for glory.',
+    ]),
+    '',
+    '<b>Sponsored games</b>',
+    `Someone puts up ${money(s.sponsorMinMicro, s.token)}+. You play for it. /sponsor to be that someone.`,
+    more([
+      'Sponsor picks: topic, length, how winners get paid, prize.',
+      'Top score splits: everyone tied for the top score splits.',
+      'Top 3 split: the top 3 on score, then speed, split it.',
+      "Winner takes all: miss once and you're out. If everyone left misses the same one, the fastest takes it.",
+      `At least ${s.minPlayers} players or it's off and the sponsor gets a full refund.`,
+      `Min ${money(s.winnerFloorMicro, s.token)} per winner. If a split would go under that, the fastest tied players take it.`,
+      'One seat per Telegram account. Brand new accounts sit this one out.',
+      'Sponsor money only funds the prize. It buys no seat, no answers, no edge.',
     ]),
     '',
     '<b>How it plays</b>',
@@ -173,38 +186,57 @@ export function rulesFullText(s) {
   ].join('\n');
 }
 
-export function sponsorAmountText(s) {
+/** One plain line per payout answer, shown under the question. */
+export const PAY_EXPLAIN = {
+  last: "Winner takes all: miss once, you're out. Last one standing gets it.",
+  top3: 'Top 3 split: best three scores share it.',
+  top: 'Top score splits: everyone tied for the top score shares it.',
+};
+
+/** The sponsor interview, one question per message edit. step: topic | length | pay | amount. */
+export function sponsorStepText(step, s) {
+  const head = '<b>Sponsor a game</b>';
+  const def = (list) => list.find((x) => x.def)?.label;
+  switch (step) {
+    case 'topic':
+      return [head, '1 of 4: Topic? Default: General.'].join('\n');
+    case 'length':
+      return [head, `2 of 4: How long? Default: ${def(SPONSOR_OPTIONS.lengths)}.`].join('\n');
+    case 'pay':
+      return [head, '3 of 4: How should winners get paid? Default: Top score splits.', '', PAY_EXPLAIN.last, PAY_EXPLAIN.top3, PAY_EXPLAIN.top].join('\n');
+    case 'amount':
+      return [head, `4 of 4: Prize? Min ${money(s.sponsorMinMicro, s.token)}.`, 'Tap one, or just type an amount here, like <code>37</code>.', 'Nothing moves until you tip.'].join('\n');
+    default:
+      return head;
+  }
+}
+
+/** The summary card before the sponsor confirms. */
+export function sponsorSummaryText(setup, pv, s, topicLabel) {
   return [
-    '<b>Sponsor a game</b>',
-    'Step 1 of 3: how much are you putting up?',
-    `Tap one, or type <code>/sponsor 37</code> (min ${money(s.sponsorMinMicro, s.token)}).`,
-    'Nothing gets charged until you send the tip yourself.',
+    '<b>Your game</b>',
+    `Topic: ${esc(topicLabel)}`,
+    `Length: ${pv.questions} questions${pv.questions < setup.questionCount ? ` (topic only has ${pv.questions})` : ''}`,
+    `Payout: ${WIN_MODE_LABEL[setup.winMode] ?? WIN_MODE_LABEL.top}`,
+    `Prize: ${money(pv.prizeMicro, s.token)}. All of it. No house cut.`,
+    `Under ${s.minPlayers} players: full refund.`,
+    'Confirm, then you tip. Nothing moves until you do.',
   ].join('\n');
 }
 
-export function sponsorSetupText(setup, pv, s, topicLabel) {
-  const lines = [
-    `<b>Sponsor a game: ${money(setup.amountMicro, s.token)}</b>`,
-    'Step 1 of 3: pick your settings. Tap to change.',
-    '',
-    `Mode: <b>${WIN_MODE_LABEL[setup.winMode]}</b>`,
-  ];
-  if (setup.winMode === 'last') lines.push(`If everyone left misses: <b>${TIE_RULE_LABEL[setup.tieRule]}</b>`);
-  lines.push(
-    `Max players: <b>${setup.maxPlayers}</b>`,
-    `Questions: <b>${pv.questions}</b>${pv.questions < setup.questionCount ? ` (topic only has ${pv.questions})` : ''}`,
-    `Topic: <b>${esc(topicLabel)}</b>`,
-    `House cut ${bpsToPercent(s.cutBps)}%: <b>${setup.applyCut ? 'on' : 'off'}</b>`,
-    '',
-    `<b>Prize after cut: ${money(pv.prizeMicro, s.token)}</b>${pv.cutMicro ? ` (cut ${money(pv.cutMicro, s.token)})` : ''}`,
-    'Looks right? Tap Fund it. Nothing moves until you tip.',
-  );
-  return lines.join('\n');
+export const ADMIN_CHECKING = 'Checking an admin is online to pay winners right after. Up to 5 min. Nothing is charged yet.';
+export const ADMIN_ONLINE = "<b>Admin's online. Prizes get paid right after the round.</b>";
+export const ADMIN_OFFLINE = 'No admin online right now. Try again in a bit. Nothing was charged.';
+
+/** DM to the admins when a sponsor confirms. */
+export function adminOnlineAsk(g, s, topicLabel) {
+  const who = g.sponsorUsername ? at(g.sponsorUsername) : esc(g.sponsorName || 'A sponsor');
+  return `${who} wants a ${money(g.amountMicro, s.token)} ${esc(topicLabel)} game. Online to pay winners right after?`;
 }
 
 export function fundText(g, s) {
   return [
-    `<b>Game #${g.id} is locked. Prize after cut: ${money(g.prizeMicro, s.token)}.</b>`,
+    `<b>Game #${g.id} is locked. Prize: ${money(g.prizeMicro, s.token)}.</b>`,
     '',
     '<b>Step 2 of 3: pay.</b> Tap to copy, paste it in the game group:',
     copyBlock(g.amountMicro, s),
@@ -213,13 +245,13 @@ export function fundText(g, s) {
     'Forward that message to me, right here in this DM.',
     'Forward it. No copy-paste, no screenshots. Those can be faked.',
     '',
-    'The lobby opens the second I see it.',
+    'The lobby opens the second I see it, and you get a Start button.',
     `Stuck? An admin can check the vault and /fund ${g.id}.`,
   ].join('\n');
 }
 
-/** The "Get an entry" button label, everywhere it shows. */
-export const GET_ENTRY = 'Get an entry';
+/** The "Tip the pot" button label, everywhere it shows. */
+export const TIP_POT = 'Tip the pot';
 
 /** True when this Telegram user is the vault account (tipping yourself is refused by the parser). */
 export function isVault(from, s) {
@@ -227,28 +259,30 @@ export function isVault(from, s) {
   return !!vault && String(from?.username ?? '').toLowerCase() === vault;
 }
 
-export const VAULT_SELF = "You're the vault. Use a second account to test entries, or /set minpot 1 and a test round.";
+export const VAULT_SELF = "You're the vault. Tipping yourself does nothing. Use a second account to test the pot.";
+
+/** Every round is free. Said wherever someone goes looking for an entry. */
+export const NO_ENTRY_NEEDED = 'No entry needed. Every round is free.';
 
 /**
- * Paid-round entry card (/entry, the Get an entry button, /start entry). Three steps, the copy line
- * alone on its own line. `inGroup`: step 2 says "here" in the group, names the group in a DM.
+ * Prize pot card (/pot, the Tip the pot button, /start pot). The copy line alone on its own line.
+ * `inGroup`: step 2 says "here" in the group, names the group in a DM.
  */
-export function entryText(s, { inGroup = false } = {}) {
+export function potText(s, potMicro, { inGroup = false } = {}) {
   return [
-    `<b>Paid round entry: ${money(s.entryPriceMicro, s.token)}</b>`,
-    '1. Tap the line below. It copies.',
-    copyBlock(s.entryPriceMicro, s),
+    `<b>Prize pot: ${money(potMicro, s.token)}</b>`,
+    potMicro > 0 ? 'Next round winner takes it.' : 'Empty. Next round is for glory.',
+    `${NO_ENTRY_NEEDED} Want to grow the pot? Any amount:`,
+    '1. Tap the line below. It copies. Change the amount if you like.',
+    potCopyBlock(s),
     `2. Paste it ${inGroup ? 'here' : 'in the game group'} and send. Cwallet replies "tipped".`,
     '3. Forward that reply to me in DM. Done.',
   ].join('\n');
 }
 
-/** One short nudge under /balance, /play and "pot needs X" when the person has no entry. */
-export const NO_ENTRY_LINE = 'No entry yet. Tap Get an entry.';
-
 /** A forward that is not from the wallet bot, or a pasted copy of a confirmation. */
 export function walletHint(kind, s) {
-  const fix = 'Already deleted it? Ping an admin: they can /credit you for an entry or /fund your sponsor game.';
+  const fix = 'Already deleted it? Ping an admin: they can /credit the pot or /fund your sponsor game.';
   if (kind === 'copied') {
     return [
       'That looks copy-pasted. I only count the real thing.',
@@ -268,7 +302,7 @@ export function unreadableTip(s) {
   return [
     "Couldn't read that as a tip to the vault.",
     `It has to be one ${esc(s.token)} tip to @${vault}. No rains, no other coins.`,
-    'Looks right and still no dice? An admin can /fund your game or /credit your entry.',
+    'Looks right and still no dice? An admin can /fund your game or /credit the pot.',
   ].join('\n');
 }
 
@@ -287,11 +321,16 @@ export function lobbyText(g, s, joined, secondsLeft, topicLabel) {
   ].join('\n');
 }
 
-export function paidStartText(g, s, players) {
+/** Lobby post for a free pot round. */
+export function potLobbyText(g, s, joined, secondsLeft, topicLabel) {
   return [
-    `<b>${BRAND_NAME}: Paid round #${g.id}</b>`,
-    `Pot: ${money(g.prizeMicro, s.token)} (${players} entr${players === 1 ? 'y' : 'ies'}, ${bpsToPercent(s.cutBps)}% cut)`,
-    `${g.questionCount} questions. ${Math.round(s.questionMs / 1000)}s each. Top score wins, speed breaks ties.`,
+    `<b>${BRAND_NAME}: Round #${g.id}</b>`,
+    `<b>${FREE_TO_PLAY}</b>`,
+    g.prizeMicro > 0 ? `<b>Prize pot: ${money(g.prizeMicro, s.token)}</b>` : '<b>Prize pot: empty. Playing for glory.</b>',
+    `${g.questionCount} questions. ${secs(s)}s each. Topic: ${esc(topicLabel)}. Top score wins, ties split.`,
+    `Joined: ${joined}. Need ${s.minPlayers}.`,
+    secondsLeft > 0 ? `Starts in about ${Math.max(1, Math.ceil(secondsLeft / 60))} min.` : 'Starting.',
+    `<i>${ADULTS_ONLY}</i>`,
   ].join('\n');
 }
 
@@ -326,13 +365,27 @@ export function paidPostText(g, s, awards) {
   return lines.join('\n');
 }
 
+/**
+ * The payout as Cwallet lines the admin copies once. Same amount for everyone: one multi-user line,
+ * `/tip 5.00 USDC @a @b @c`. Different amounts: one line per amount.
+ */
+export function payoutTipLines(payouts, s) {
+  const byAmount = new Map();
+  for (const p of payouts) {
+    if (!byAmount.has(p.amountMicro)) byAmount.set(p.amountMicro, []);
+    byAmount.get(p.amountMicro).push(p.username);
+  }
+  return [...byAmount].map(([micro, names]) => `/tip ${formatAmount(micro)} ${s.token} ${names.map((n) => `@${n}`).join(' ')}`);
+}
+
 export function adminPayoutText(g, payouts, s) {
   if (!payouts.length) return '';
   const kind = payouts[0].kind === 'refund' ? 'Refund' : 'Payout';
   return [
-    `<b>${kind} lines · game #${g.id}</b>`,
-    'Send from the vault, then /markpaid each id (or forward the Cwallet confirmation):',
-    ...payouts.map((p) => `#${p.id} <code>${esc(tipLine(p.username, p.amountMicro, s.token))}</code>`),
+    `<b>${kind} · game #${g.id}</b>`,
+    'Send from the vault, tap to copy:',
+    ...payoutTipLines(payouts, s).map((l) => `<code>${esc(l)}</code>`),
+    `Then forward the Cwallet confirmation to me, or /markpaid g${g.id}.`,
   ].join('\n');
 }
 
@@ -344,7 +397,7 @@ export function cancelledText(g, reason, s) {
   }[reason] || `Game #${g.id} is off.`;
   const lines = [why];
   if (g.kind === 'sponsored') lines.push(`${at(g.sponsorUsername)} gets a full refund. Classy of you to try.`);
-  if (g.kind === 'paid') lines.push('Entries are refunded.');
+  if (g.kind === 'pot') lines.push('The pot stays put for the next round.');
   return lines.join('\n');
 }
 
@@ -353,7 +406,7 @@ export function crashText(g) {
   if (g.kind === 'sponsored') {
     lines.push(`${at(g.sponsorUsername)} gets a full refund.`);
     lines.push('Run it back once it is fixed: /sponsor');
-  } else if (g.kind === 'paid') lines.push('Entries are refunded.');
+  } else if (g.kind === 'pot') lines.push('The pot stays put for the next round.');
   return lines.join('\n');
 }
 
@@ -387,43 +440,63 @@ export function answerToast(code, option) {
  * `ctx` carries live facts (round_start: potMicro, entries, ready, lobby).
  */
 export function helperText(intent, s, ctx = {}) {
-  const entry = money(s.entryPriceMicro, s.token);
   switch (intent) {
     case 'join':
       return s.mode === 'miniapp'
-        ? `When a lobby drops, tap Play on it (or /play) and hit Join. Sponsored games are free. Paid rounds need a ${entry} entry: /entry`
-        : `When a lobby drops in here, tap Join, then tap your answers. Sponsored games are free. Paid rounds need a ${entry} entry: /entry`;
+        ? 'When a lobby drops, tap Play on it (or /play) and hit Join. Every round is free.'
+        : 'When a lobby drops in here, tap Join, then tap your answers. Every round is free.';
     case 'pay_entry':
       return [
-        `Entry is ${entry}. Tap the line to copy, paste it here, send:`,
-        copyBlock(s.entryPriceMicro, s),
+        `${NO_ENTRY_NEEDED} Want to grow the prize pot? Tap to copy, paste it here, send:`,
+        potCopyBlock(s),
         `Then forward Cwallet's "tipped" reply to me in DM. That's your receipt.`,
       ].join('\n');
     case 'entry_missing':
       return [
         "I can't see Cwallet's messages, so a tip only counts once you show me.",
-        `Forward Cwallet's "tipped" reply to me in DM, then check /balance.`,
-        'Did that and still nothing? An admin can /credit you.',
+        `Forward Cwallet's "tipped" reply to me in DM, then check /pot.`,
+        'Did that and still nothing? An admin can /credit the pot.',
       ].join('\n');
     case 'round_start': {
       const lines = [];
       if (ctx.lobby) lines.push('A lobby is open right now. Tap Join on it.');
-      lines.push(`Paid round can start once the prize pot hits ${money(s.minPotMicro, s.token)}. An admin kicks it off.`);
-      if (ctx.potMicro !== undefined) lines.push(`Pot right now: ${money(ctx.potMicro, s.token)} from ${ctx.entries ?? 0} entr${ctx.entries === 1 ? 'y' : 'ies'}. Get one: /entry`);
+      lines.push('Free rounds start when an admin kicks one off.');
+      if (ctx.potMicro !== undefined) lines.push(ctx.potMicro > 0 ? `Prize pot right now: ${money(ctx.potMicro, s.token)}. Winner takes it. /pot` : 'Pot is empty, so the next one is for glory. Grow it: /pot');
       lines.push('Sponsored games start when someone sponsors one: /sponsor');
       return lines.join('\n');
     }
     case 'sponsor':
       return `Put up ${money(s.sponsorMinMicro, s.token)} or more and the group plays for it, free. /sponsor walks you through it and hands you your exact /tip line. Under ${s.minPlayers} players, you get it all back.`;
     case 'payouts':
-      return `Winners get paid in ${esc(s.token)} from the vault. An admin sends it with Cwallet after results post. Not instant, not automatic. House cut is ${bpsToPercent(s.cutBps)}% on paid rounds, sponsor's call on sponsored games. Nothing after a while? Ping an admin.`;
+      return `Winners get paid in ${esc(s.token)} from the vault. An admin sends it with Cwallet after results post. Not instant, not automatic. No house cut. Nothing after a while? Ping an admin.`;
     case 'free':
-      return `Sponsored games: ${FREE_TO_PLAY} Paid rounds take a ${entry} entry: /entry`;
+      return `Yes. ${FREE_TO_PLAY} Every round. The prize pot comes from tips: /pot`;
     case 'timer':
-      return `${secs(s)}s per question, first tap counts. Paid rounds are ${s.paidQuestions} questions. Sponsored games run ${QUESTION_MIN}-${QUESTION_MAX}, the lobby post says how many.`;
+      return `${secs(s)}s per question, first tap counts. Free rounds are ${s.paidQuestions} questions. Sponsored games run ${QUESTION_MIN}-${QUESTION_MAX}, the lobby post says how many.`;
     case 'cwallet':
       return `Cwallet is the Telegram wallet bot the tips run through: @${esc(s.walletBot)}. Start it and it walks you through adding ${esc(s.token)}. Not financial advice, just plumbing.`;
     default:
       return 'Quick version: /rules';
   }
+}
+
+// ---------------------------------------------------------------- sponsor start and feedback
+
+export function sponsorStartText(g, s) {
+  const mins = Math.max(1, Math.round(s.lobbySeconds / 60));
+  return [
+    `<b>Game #${g.id}: lobby is open in the group.</b>`,
+    `Tap Start once ${s.minPlayers}+ are in. Or it starts on its own in about ${mins} min.`,
+    `Under ${s.minPlayers} by then: full refund.`,
+  ].join('\n');
+}
+
+export const FEEDBACK_PROMPT = 'Type it. Bug, idea, complaint. One message, I pass it to the admins.';
+export const FEEDBACK_THANKS = 'Got it. Thanks.';
+export const FEEDBACK_LIMIT = "That's plenty for one hour. Try again later.";
+export const FEEDBACK_GROUP = 'Tap below and tell me in DM. Or <code>/feedback your idea here</code>.';
+
+export function feedbackAdminText(from, text) {
+  const who = from?.username ? `@${esc(from.username)}` : esc(from?.first_name || 'someone');
+  return [`<b>Feedback</b> from ${who} (<code>${esc(from?.id ?? '')}</code>)`, esc(String(text).slice(0, 3000))].join('\n');
 }

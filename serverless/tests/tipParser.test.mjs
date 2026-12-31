@@ -136,3 +136,26 @@ test('"tipped:" from the vault to several winners is a payout with one line each
   assert.deepEqual(p.tips.map((x) => [x.recipient.username, x.amountMicro]), [['ann', 2_500_000], ['bo', 2_500_000]]);
   assert.equal(parseVaultPayout(TIPPED, [], o), null);
 });
+
+test('#note: a pot tip confirmation parses with the note echoed (on the line or its own) and without it', () => {
+  const opts = { vaultUsername: 'skaccii', token: 'USDC' };
+  const onLine = parseVaultDeposit('@jmenichole tipped:\nUSDC +10 @skaccii #tiltgamesprizepot', [], opts);
+  assert.equal(onLine.amountMicro, 10_000_000);
+  assert.equal(onLine.recipient.username, 'skaccii');
+  assert.deepEqual(onLine.notes, ['tiltgamesprizepot']);
+  const ownLine = parseVaultDeposit('@jmenichole tipped:\nUSDC +10 @skaccii\n#TiltGamesPrizePot', [], opts);
+  assert.equal(ownLine.amountMicro, 10_000_000);
+  assert.deepEqual(ownLine.notes, ['tiltgamesprizepot']);
+  const noteLine = parseVaultDeposit('jmenichole tip details:\n\nUSDC +10 Skaccii\nNote: tiltgamesprizepot', [], opts);
+  assert.deepEqual(noteLine.notes, ['tiltgamesprizepot']);
+  const plain = parseVaultDeposit('@jmenichole tipped:\nUSDC +10 @skaccii', [], opts);
+  assert.equal(plain.amountMicro, 10_000_000);
+  assert.deepEqual(plain.notes, []);
+});
+
+test('#note: entity offsets still line up when the note follows the recipient', () => {
+  const text = '@jmenichole tipped:\nUSDC +2 @skaccii #tiltgamesprizepot';
+  const entities = [{ type: 'mention', offset: 0, length: 11 }, { type: 'mention', offset: text.indexOf('@skaccii'), length: 8 }];
+  const t = parseTipDetails(text, entities);
+  assert.deepEqual([t.sender.username, t.recipient.username, t.amountMicro], ['jmenichole', 'skaccii', 2_000_000]);
+});

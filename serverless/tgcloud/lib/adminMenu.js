@@ -5,17 +5,10 @@
 import { applySetting, settingsText } from './commands.js';
 import { DEFAULTS } from './config.js';
 import * as E from './engine.js';
-import { bpsToPercent, formatAmount } from './money.js';
+import { formatAmount } from './money.js';
 
 /** The settings a button can change: label, current value as text, the choices, and the /set call. */
 export const MENU = {
-  cut: {
-    label: 'House cut',
-    now: (s) => `${bpsToPercent(s.cutBps)}%`,
-    choices: () => ['0', '5', '7', '10'].map((v) => ({ v, text: `${v}%` })),
-    is: (s, v) => bpsToPercent(s.cutBps) === v,
-    key: 'cut',
-  },
   smin: {
     label: 'Sponsor min',
     now: (s) => `${formatAmount(s.sponsorMinMicro)} ${s.token}`,
@@ -67,18 +60,17 @@ export function mainKeyboard(s) {
   const b = (id) => btn(`${MENU[id].label}: ${MENU[id].now(s)}`, `st:open:${id}`);
   return {
     inline_keyboard: [
-      [b('cut'), b('smin')],
-      [b('minp'), b('secs')],
-      [b('mode'), b('newc')],
-      [b('help')],
+      [b('smin'), b('minp')],
+      [b('secs'), b('mode')],
+      [b('newc'), b('help')],
       [btn('Post welcome', 'st:do:welcome'), btn('Test round', 'st:do:test')],
       [btn('Cancel game', 'st:do:cancel'), btn('Close', 'st:close')],
     ],
   };
 }
 
-export function mainText(s, group) {
-  return `${settingsText(s, group)}\nOr just tap below.`;
+export function mainText(s, group, potMicro = 0) {
+  return `${settingsText(s, group, potMicro)}\nOr just tap below.`;
 }
 
 function subKeyboard(id, s) {
@@ -104,7 +96,7 @@ async function editTo(deps, cq, text, reply_markup) {
 
 async function showMain(deps, cq) {
   const s = await E.settings(deps);
-  await editTo(deps, cq, mainText(s, await deps.store.getGroup()), mainKeyboard(s));
+  await editTo(deps, cq, mainText(s, await deps.store.getGroup(), await deps.store.getPot()), mainKeyboard(s));
 }
 
 /** A settings button. Returns { text, alert } for the callback toast. */
@@ -144,7 +136,7 @@ export async function settingsButton(deps, cq) {
   if (data === 'st:do:cancel') {
     const live = (await deps.store.findGames({ status: ['lobby', 'running', 'starting'] })).sort((a, b) => b.id - a.id)[0];
     if (!live) return { text: 'Nothing running. Nothing to cancel.' };
-    await editTo(deps, cq, `<b>Cancel game #${live.id}?</b>\nPlayers get told. Sponsor or entries get refunded.`, {
+    await editTo(deps, cq, `<b>Cancel game #${live.id}?</b>\nPlayers get told. A sponsor gets refunded; the pot stays put.`, {
       inline_keyboard: [[btn(`Yes, cancel #${live.id}`, `st:cx:${live.id}`), btn('Back', 'st:menu')]],
     });
     return { text: '' };

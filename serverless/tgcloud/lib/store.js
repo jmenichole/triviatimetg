@@ -3,7 +3,7 @@
 // Every write that two runs could race on is a single conditional statement.
 
 import { db, kv } from 'sdk';
-import { and, eq, gte, inArray, sql } from 'sdk/db';
+import { and, eq, inArray, sql } from 'sdk/db';
 import { answers, games, payouts, players, tips, users } from '../schema.js';
 
 function rowsOf(r) {
@@ -56,7 +56,31 @@ export const store = {
     return await kv.add(key, 1, { ttl: seconds });
   },
 
-  // ---- users and entry balances
+  // ---- prize pot (kv counter, micro-USDC): tips to the vault add to it, a round's payout takes from it
+  async getPot({ consistent = false } = {}) {
+    return Number((await kv.get('pot_micro', consistent ? { consistent: true } : undefined)) ?? 0);
+  },
+  async addPot(deltaMicro) {
+    return Number(await kv.incr('pot_micro', Math.round(deltaMicro)));
+  },
+
+  // ---- feedback (kv: a record per message, a per-user hourly counter, a "type it now" flag)
+  async saveFeedback(entry) {
+    await kv.set(`feedback:${entry.at}:${entry.userId}`, entry);
+  },
+  /** Count one feedback attempt for this user in the current hour window. Returns the count so far. */
+  async countFeedback(userId, windowSeconds) {
+    return Number(await kv.incr(`fb:n:${userId}`, 1, { ttl: windowSeconds }));
+  },
+  async setFeedbackWait(userId, seconds) {
+    await kv.set(`fb:wait:${userId}`, 1, { ttl: seconds });
+  },
+  /** Atomic: true once if this user was asked to type their feedback. */
+  async takeFeedbackWait(userId) {
+    return await kv.delete(`fb:wait:${userId}`);
+  },
+
+  // ---- users (the balance_micro column is left over from paid entries; nothing reads it now)
   async upsertUser({ id, username, name }) {
     const now = Date.now();
     await db.insert(users).values({ id, username, name, balanceMicro: 0, updatedAt: now })
@@ -67,20 +91,6 @@ export const store = {
   },
   async getUserByUsername(username) {
     return await db.select().from(users).where(eq(users.username, String(username).replace(/^@/, '').toLowerCase())).get();
-  },
-  async addBalance(id, deltaMicro) {
-    const r = await db.run(sql`INSERT INTO users (id, balance_micro, updated_at) VALUES (${id}, ${deltaMicro}, ${Date.now()})
-      ON CONFLICT(id) DO UPDATE SET balance_micro = balance_micro + excluded.balance_micro, updated_at = excluded.updated_at
-      RETURNING balance_micro`);
-    return Number(rowsOf(r)[0]?.balance_micro ?? 0);
-  },
-  async chargeBalance(id, amountMicro) {
-    const r = await db.run(sql`UPDATE users SET balance_micro = balance_micro - ${amountMicro}, updated_at = ${Date.now()}
-      WHERE id = ${id} AND balance_micro >= ${amountMicro}`);
-    return affected(r) > 0;
-  },
-  async usersWithBalance(minMicro) {
-    return await db.select().from(users).where(gte(users.balanceMicro, minMicro)).all();
   },
 
   // ---- tip dedupe

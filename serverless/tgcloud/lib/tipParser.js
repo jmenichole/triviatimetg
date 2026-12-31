@@ -16,6 +16,10 @@
 // Names may be carried as message entities (mention / text_mention), so entities win when present,
 // and the plain text is the fallback. The older guessed shapes ("@a tipped @b 1 USDC") stay as fallbacks.
 //
+// Notes: Cwallet's /tip takes an optional #NOTE after the recipients ("/tip 10 USDC @vault #tiltgamesprizepot").
+// The confirmation may or may not echo it, on the tip line or on a line of its own, so notes are read
+// tolerantly (every #tag, plus a "Note: x" line) and returned as `notes`. Callers never require one.
+//
 // Bots cannot see other bots' messages, so players FORWARD the confirmation to the bot. Only a
 // forward whose origin is the wallet bot (or a message sent via it) is trusted: see isTrustedWalletMessage.
 
@@ -64,6 +68,24 @@ function stripFormatting(text) {
 
 const DETAILS_HEAD = /^\s*(.+?)\s+(?:tip\s+details|tipped)\s*:?\s*$/i;
 const DETAILS_LINE = /^\s*\$?([A-Za-z]{2,10})\s*\+\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s+(.+?)\s*$/;
+const HASHTAG = /(^|\s)#([A-Za-z0-9_]{1,64})/g;
+const NOTE_LINE = /^\s*(?:notes?|memo|message)\s*:\s*#?([A-Za-z0-9_]{1,64})\s*$/i;
+
+/** Drop " #tag" words from a line, so an echoed note never sticks to the recipient's name. */
+function withoutTags(line) {
+  return line.replace(HASHTAG, '$1').replace(/\s+$/, '');
+}
+
+/** Every note on the confirmation, lowercase, no '#': all #tags plus "Note: x" lines. */
+export function parseNotes(text) {
+  const out = new Set();
+  for (const m of String(text ?? '').matchAll(HASHTAG)) out.add(m[2].toLowerCase());
+  for (const line of String(text ?? '').split('\n')) {
+    const m = NOTE_LINE.exec(line);
+    if (m) out.add(m[1].toLowerCase());
+  }
+  return [...out];
+}
 
 /**
  * Parse Cwallet's confirmation ("X tipped:" or "X tip details:", then TOKEN +AMOUNT RECIPIENT lines).
@@ -84,7 +106,7 @@ export function parseTipDetails(text, entities) {
   if (nonEmpty.length < 2) return null;
   const head = DETAILS_HEAD.exec(nonEmpty[0].line);
   if (!head) return null;
-  const tipLines = nonEmpty.slice(1).filter((l) => DETAILS_LINE.test(l.line));
+  const tipLines = nonEmpty.slice(1).map((l) => ({ ...l, line: withoutTags(l.line) })).filter((l) => DETAILS_LINE.test(l.line));
   if (!tipLines.length) return null;
 
   const senderName = head[1];
@@ -144,7 +166,8 @@ export function parseLegacy(text) {
 export function parseAnyTip(text, entities) {
   if (!text) return null;
   if (/\b(rain|airdrop)\b/i.test(text)) return null;
-  return parseTipDetails(text, entities) ?? parseLegacy(text);
+  const t = parseTipDetails(text, entities) ?? parseLegacy(text);
+  return t ? { ...t, notes: parseNotes(text) } : null;
 }
 
 function norm(s) {
@@ -162,9 +185,9 @@ export function partyMatches(p, { username, names = [], id } = {}) {
 }
 
 /**
- * A tip TO the vault (an entry or a sponsor funding). opts: { vaultUsername, vaultNames, vaultId, token }.
+ * A tip TO the vault (a prize pot tip or a sponsor funding). opts: { vaultUsername, vaultNames, vaultId, token }.
  * In a multi-recipient tip only the line to the vault counts; lines to anyone else are ignored.
- * Returns { format, sender, recipient, amountMicro, token, recipientCount } or null when there is not
+ * Returns { format, sender, recipient, amountMicro, token, recipientCount, notes } or null when there is not
  * exactly one line in the right token to the vault (or the vault is the sender).
  */
 export function parseVaultDeposit(text, entities, opts) {
@@ -175,7 +198,7 @@ export function parseVaultDeposit(text, entities, opts) {
   if (partyMatches(t.sender, vault)) return null;
   const mine = t.tips.filter((x) => x.token === token && partyMatches(x.recipient, vault));
   if (mine.length !== 1) return null;
-  return { format: t.format, sender: t.sender, ...mine[0], recipientCount: t.tips.length };
+  return { format: t.format, sender: t.sender, ...mine[0], recipientCount: t.tips.length, notes: t.notes ?? [] };
 }
 
 /**

@@ -307,22 +307,23 @@
     var s = state || {};
     paintBrand(s.brand);
     if (s.secondsPerQuestion) $('howto-secs').textContent = String(s.secondsPerQuestion);
-    show('howto-entry', !!s.entry);
-    if (s.entry) { $('howto-entry-price').textContent = s.entry.price; $('howto-entry-cmd').textContent = s.entry.command; }
-    // Top card for someone with no entry: the /tip line with a Copy button (the vault gets a plain note).
-    var ec = s.entryCard;
+    var pot = s.pot || null;
+    show('howto-entry', !!(pot && pot.command));
+    if (pot && pot.command) $('howto-entry-cmd').textContent = pot.command;
+    show('howto-feedback-row', !!s.feedbackUrl);
+    // Prize pot card with the tip line and a Copy button (the vault gets a plain note). Hidden while a game is live.
     var gNow = s.game;
-    var showEntry = !!ec && !(gNow && gNow.joined && gNow.status === 'running') && !(gNow && gNow.kind && gNow.kind !== 'paid' && gNow.status !== 'finished');
-    show('entry-card', showEntry);
+    var showEntry = !!pot && (pot.command || pot.note) && !(gNow && (gNow.status === 'lobby' || gNow.status === 'running'));
+    show('entry-card', !!showEntry);
     if (showEntry) {
-      show('entry-card-body', !ec.note);
-      show('entry-card-note', !!ec.note);
-      if (ec.note) { $('entry-card-title').textContent = 'Heads up'; $('entry-card-note').textContent = ec.note; }
+      show('entry-card-body', !pot.note);
+      show('entry-card-note', !!pot.note);
+      if (pot.note) { $('entry-card-title').textContent = 'Heads up'; $('entry-card-note').textContent = pot.note; }
       else {
-        $('entry-card-title').textContent = 'No entry yet';
-        $('entry-card-price').textContent = ec.price;
-        $('entry-card-cmd').textContent = ec.command;
-        $('entry-card-steps').textContent = ec.steps || '';
+        $('entry-card-title').textContent = pot.empty ? 'Prize pot: empty' : 'Prize pot';
+        $('entry-card-price').textContent = pot.amount;
+        $('entry-card-cmd').textContent = pot.command;
+        $('entry-card-steps').textContent = pot.steps || '';
       }
     }
     $('free-line').textContent = s.freeLine || '';
@@ -463,6 +464,12 @@
   }
   wireCopy('howto-entry-copy', 'howto-entry-cmd');
   wireCopy('entry-card-copy', 'entry-card-cmd');
+  $('howto-feedback').addEventListener('click', function () {
+    var url = state && state.feedbackUrl;
+    if (!url) return;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else window.open(url, '_blank');
+  });
   $('howto-open').addEventListener('click', function () {
     howto(true);
     try { window.scrollTo(0, 0); } catch (e) { /* fine */ }

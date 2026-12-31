@@ -1,20 +1,25 @@
 // Copyright (c) 2026 Jamie Vargas. All rights reserved.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cutFor, eliminationAwards, paidPot, splitWithFloor, topScoreAwards } from '../tgcloud/lib/prizes.js';
+import * as P from '../tgcloud/lib/prizes.js';
+import { eliminationAwards, splitWithFloor, topNAwards, topScoreAwards } from '../tgcloud/lib/prizes.js';
+import { defaultSetup, preview } from '../tgcloud/lib/sponsorSetup.js';
 import { formatAmount, parseAmount, mulBps } from '../tgcloud/lib/money.js';
 
 const FLOOR = 250_000;
 const row = (userId, score, totalMs, joinedAt = 0) => ({ userId, username: `u${userId}`, score, totalMs, joinedAt });
 
-test('7% cut: $10 sponsor -> 0.70 cut, 9.30 prize; sponsor can switch it off', () => {
-  assert.deepEqual(cutFor(10_000_000, 700, true), { grossMicro: 10_000_000, cutMicro: 700_000, prizeMicro: 9_300_000 });
-  assert.deepEqual(cutFor(10_000_000, 700, false), { grossMicro: 10_000_000, cutMicro: 0, prizeMicro: 10_000_000 });
-  assert.equal(cutFor(25_000_000, 700).prizeMicro, 23_250_000);
+test('no house cut: a $10 sponsor puts up a 10.00 prize, and the cut helpers are gone', () => {
+  assert.equal(P.cutFor, undefined);
+  assert.equal(P.paidPot, undefined);
+  assert.deepEqual(preview(defaultSetup(10_000_000)).prizeMicro, 10_000_000);
+  assert.equal(preview(defaultSetup(25_000_000)).cutMicro, 0);
 });
 
-test('paid pot: entrants x price minus 7%', () => {
-  assert.deepEqual(paidPot(8, 250_000, 700), { entrants: 8, grossMicro: 2_000_000, cutMicro: 140_000, prizeMicro: 1_860_000 });
+test('top 3 split: the first three on score, then time, share it; zero scores never win', () => {
+  const st = [row(1, 5, 9000), row(2, 4, 1000), row(3, 4, 2000), row(4, 4, 3000), row(5, 0, 10)];
+  assert.deepEqual(topNAwards(st, 3, 9_000_000, FLOOR).awards.map((a) => [a.userId, a.amountMicro]), [[2, 3_000_000], [3, 3_000_000], [1, 3_000_000]]);
+  assert.deepEqual(topNAwards([row(1, 2, 5), row(2, 0, 1)], 3, 1_000_000, FLOOR).awards.map((a) => a.userId), [1]);
 });
 
 test('money helpers', () => {

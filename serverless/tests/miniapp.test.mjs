@@ -103,13 +103,15 @@ test('Mini App state: a finished game shows winners with amounts and the player\
   const jme = user(1, 'jmenichole');
   await E.startSponsorDraft(h.deps, jme, jme.id, 10_000_000);
   const draft = (await h.store.findGames({ status: ['draft'] })).pop();
-  await E.sponsorButton(h.deps, jme, draft.id, 'q', '5');
   await E.sponsorButton(h.deps, jme, draft.id, 'go', '1');
+  await E.adminOnlineAnswer(h.deps, user(900, 'boss'), draft.id, true);
   await E.handleWalletMessage(h.deps, { message_id: 1, date: 1700000005, chat: { id: 1, type: 'private' }, from: jme, text: 'jmenichole tip details:\n\nUSDC +10 Skaccii', forward_origin: { type: 'user', sender_user: { id: 7, is_bot: true, username: 'cctip_bot' }, date: 1700000000 } });
   const [a, b, c] = [user(11, 'ann'), user(12, 'bo'), user(13, 'cy')];
   for (const u of [a, b, c]) await E.joinGame(h.deps, draft.id, u);
   await drain(h, {
     lobbyClose: (d, i) => E.closeLobby(d, i.gameId),
+    adminCheck: (d, i) => E.adminCheckTimeout(d, i.gameId),
+  adminCheck: (d, i) => E.adminCheckTimeout(d, i.gameId),
     openQuestion: (d, i) => E.openQuestion(d, i.gameId, i.q),
     closeQuestion: (d, i) => E.closeQuestion(d, i.gameId, i.q),
   }, {
@@ -127,9 +129,9 @@ test('Mini App state: a finished game shows winners with amounts and the player\
   const winner = await E.playerView(h.deps, a, null);
   assert.equal(winner.game.status, 'finished');
   assert.equal(winner.game.sponsor, '@jmenichole');
-  assert.deepEqual(winner.game.result.winners, [{ username: '@ann', amount: '9.30 USDC' }]);
+  assert.deepEqual(winner.game.result.winners, [{ username: '@ann', amount: '10.00 USDC' }]);
   assert.equal(winner.game.result.mine.won, true);
-  assert.equal(winner.game.result.mine.amount, '9.30 USDC');
+  assert.equal(winner.game.result.mine.amount, '10.00 USDC');
   const loser = await E.playerView(h.deps, c, null);
   assert.equal(loser.game.result.mine.won, false);
   assert.equal(loser.game.result.mine.amount, null);

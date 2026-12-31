@@ -68,3 +68,13 @@ test('pure lib modules do not import the sdk (so they run under plain node)', ()
     assert.ok(!/from\s+['"]sdk/.test(fs.readFileSync(path.join(root, 'tgcloud/lib', f), 'utf8')), f);
   }
 });
+
+test('every round is free: no paid entry, pot floor or house cut left in the bot or the Mini App', () => {
+  for (const f of files) {
+    const rel = path.relative(root, f);
+    if (!rel.startsWith('tgcloud/') && !rel.startsWith('public/')) continue;
+    // helper.js only matches what players type ("paid round?"), it never says it.
+    const t = fs.readFileSync(f, 'utf8').replace(rel === 'tgcloud/lib/helper.js' ? /W\(\/\\bpaid round\\b\/, [\d.]+\)/ : /$^/, '');
+    assert.ok(!/paid round|get an entry|entry price|minPotMicro|cutBps|\d+(\.\d+)?% (house )?cut|house cut is/i.test(t), `paid-entry copy in ${rel}`);
+  }
+});

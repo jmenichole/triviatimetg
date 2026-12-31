@@ -29,19 +29,23 @@ export function memStore(clock) {
     },
     async getUser(id) { return clone(st.users.get(id) ?? null); },
     async getUserByUsername(n) { return clone([...st.users.values()].find((u) => u.username === String(n).replace(/^@/, '').toLowerCase()) ?? null); },
-    async addBalance(id, d) {
-      const u = st.users.get(id) ?? { id, username: null, name: null, balanceMicro: 0 };
-      u.balanceMicro += d;
-      st.users.set(id, u);
-      return u.balanceMicro;
+    async getPot() { return st.pot ?? 0; },
+    async addPot(d) { st.pot = (st.pot ?? 0) + d; return st.pot; },
+    async saveFeedback(e) { (st.feedback ??= []).push(clone(e)); },
+    async countFeedback(userId, windowSeconds) {
+      st.fbCount ??= new Map();
+      const cur = st.fbCount.get(userId);
+      const live = cur && cur.until > clock.now() ? cur : { n: 0, until: clock.now() + windowSeconds * 1000 };
+      live.n++;
+      st.fbCount.set(userId, live);
+      return live.n;
     },
-    async chargeBalance(id, a) {
-      const u = st.users.get(id);
-      if (!u || u.balanceMicro < a) return false;
-      u.balanceMicro -= a;
-      return true;
+    async setFeedbackWait(userId, seconds) { (st.fbWait ??= new Map()).set(userId, clock.now() + seconds * 1000); },
+    async takeFeedbackWait(userId) {
+      const until = st.fbWait?.get(userId);
+      st.fbWait?.delete(userId);
+      return until !== undefined && until > clock.now();
     },
-    async usersWithBalance(min) { return clone([...st.users.values()].filter((u) => u.balanceMicro >= min)); },
     async recordTip(key) { if (st.tips.has(key)) return false; st.tips.add(key); return true; },
     async createGame(f) {
       const id = ++st.ids.game;
