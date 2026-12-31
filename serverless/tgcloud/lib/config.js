@@ -19,7 +19,7 @@ export const DEFAULTS = Object.freeze({
 
   // Paid rounds (entry tips)
   entryPriceMicro: 250_000,
-  minPotMicro: 1 * MICRO,
+  minPotMicro: 5 * MICRO,
   paidQuestions: 10,
   paidTopic: 'general',
   /** House cut on paid rounds, basis points. 7% (replaces the old 10%). */

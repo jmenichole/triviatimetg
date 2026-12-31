@@ -100,7 +100,7 @@ export async function applySetting(deps, key, value, rest) {
       await save({ entryPriceMicro: amt });
       return `Entry: ${T.money(amt, s.token)}`;
     case 'minpot':
-      if (!amt) return 'Usage: /set minpot 1';
+      if (!amt) return 'Usage: /set minpot 5';
       await save({ minPotMicro: amt });
       return `Paid round starts at ${T.money(amt, s.token)}`;
     case 'sponsormin':
